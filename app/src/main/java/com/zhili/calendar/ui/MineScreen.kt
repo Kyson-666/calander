@@ -2,6 +2,7 @@ package com.zhili.calendar.ui
 
 import android.Manifest
 import android.app.WallpaperManager
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,6 +57,9 @@ import com.zhili.calendar.core.Palettes
 import com.zhili.calendar.data.HolidayUpdater
 import com.zhili.calendar.remind.Reminders
 import com.zhili.calendar.share.PosterRenderer
+import com.zhili.calendar.widget.DialWidgetProvider
+import com.zhili.calendar.widget.MonthWidgetProvider
+import com.zhili.calendar.widget.TodayWidgetProvider
 import com.zhili.calendar.wallpaper.ShichenWallpaperService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -215,16 +219,24 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
 
         SectionLabel("桌面小组件")
         Row(Modifier.fillMaxWidth()) {
-            WidgetCard(Modifier.weight(1f), "今日", "2×2", "农历 · 宜忌 · 时辰")
+            WidgetCard(Modifier.weight(1f), "今日", "2×2", "农历 · 宜忌 · 时辰") {
+                pinWidget(ctx, TodayWidgetProvider::class.java, state)
+            }
             Spacer(Modifier.width(8.dp))
-            WidgetCard(Modifier.weight(1f), "月历", "4×5", "整月一眼看完")
+            WidgetCard(Modifier.weight(1f), "月历", "4×5", "整月一眼看完") {
+                pinWidget(ctx, MonthWidgetProvider::class.java, state)
+            }
             Spacer(Modifier.width(8.dp))
-            WidgetCard(Modifier.weight(1f), "表盘", "2×2", "十二时辰圆盘")
+            WidgetCard(Modifier.weight(1f), "表盘", "2×2", "十二时辰圆盘") {
+                pinWidget(ctx, DialWidgetProvider::class.java, state)
+            }
         }
-        Text("长按桌面空白处 → 小组件 → 知历，即可添加（约每 30 分钟自动刷新，打开应用时立即刷新）。", fontSize = 10.5.sp, color = c.muted, modifier = Modifier.padding(start = 4.dp, top = 6.dp), lineHeight = 16.sp)
+        Text("点按卡片可一键添加到桌面；若系统未弹出确认，请长按桌面空白处（或双指捏合）→ 小部件 → 全部 / 安卓小部件 → 知历。约每 30 分钟自动刷新，打开应用时立即刷新。", fontSize = 10.5.sp, color = c.muted, modifier = Modifier.padding(start = 4.dp, top = 6.dp), lineHeight = 16.sp)
 
         SectionLabel("更多")
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+            MoreRow("桌面小组件", "一键添加今日 / 月历 / 表盘到桌面") { state.subPage = "widgets" }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
             MoreRow("节假日数据", "自动更新 · ${holidayYearsLabel(state.holidayYears.keys)}") { state.subPage = "datapack" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
             MoreRow("时辰表盘动态壁纸", "十二时辰圆盘随真实时间转动") {
@@ -245,7 +257,7 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
             MoreRow("隐私与权限", "无广告 · 仅联网更新节假日 · 不上传数据") { state.subPage = "privacy" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-            MoreRow("关于知历", "版本 1.3.0") { state.subPage = "about" }
+            MoreRow("关于知历", "版本 1.3.1") { state.subPage = "about" }
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -261,12 +273,29 @@ private fun holidayYearsLabel(keys: Collection<Int>): String {
 }
 
 @Composable
-private fun WidgetCard(modifier: Modifier, name: String, size: String, desc: String) {
+private fun WidgetCard(modifier: Modifier, name: String, size: String, desc: String, onClick: () -> Unit) {
     val c = LocalZh.current
-    ZhCard(modifier, padding = 10.dp, radius = 16.dp) {
+    ZhCard(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick), padding = 10.dp, radius = 16.dp) {
         Text(name, fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.text)
         Text(size, fontSize = 10.5.sp, color = c.accentB, modifier = Modifier.padding(top = 1.dp))
         Text(desc, fontSize = 9.5.sp, color = c.muted, modifier = Modifier.padding(top = 3.dp), lineHeight = 13.sp)
+        Text("＋ 桌面", fontSize = 9.5.sp, color = c.accentB, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** 请求桌面固定小组件；HyperOS / MIUI 等桌面不支持或未响应时给出系统路径指引 */
+private fun pinWidget(ctx: android.content.Context, provider: Class<*>, state: AppState) {
+    val tip = "当前桌面未响应一键添加：请长按桌面空白处（或双指捏合）→ 小部件 → 全部 / 安卓小部件 → 知历 中添加"
+    try {
+        val mgr = AppWidgetManager.getInstance(ctx)
+        if (mgr.isRequestPinAppWidgetSupported) {
+            val ok = mgr.requestPinAppWidget(ComponentName(ctx, provider), null, null)
+            state.say(if (ok) "请按桌面弹出的提示添加到桌面" else tip)
+        } else {
+            state.say(tip)
+        }
+    } catch (e: Exception) {
+        state.say(tip)
     }
 }
 
@@ -290,6 +319,7 @@ fun SubPageHost(state: AppState, now: LocalDateTime) {
     val c = LocalZh.current
     val title = when (state.subPage) {
         "anniversary" -> "农历生日与纪念日"
+        "widgets" -> "桌面小组件"
         "datapack" -> "节假日数据"
         "privacy" -> "隐私与权限"
         "about" -> "关于知历"
@@ -309,6 +339,7 @@ fun SubPageHost(state: AppState, now: LocalDateTime) {
         }
         when (state.subPage) {
             "anniversary" -> AnniversaryPage(state, now)
+            "widgets" -> WidgetsPage(state)
             "datapack" -> DataPackPage(state)
             "privacy" -> PrivacyPage()
             "about" -> AboutPage()
@@ -687,19 +718,57 @@ private fun PrivacyPage() {
 }
 
 @Composable
+private fun WidgetsPage(state: AppState) {
+    val c = LocalZh.current
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+        Spacer(Modifier.height(4.dp))
+        InfoBlock(
+            "添加到桌面",
+            "点按下方「添加到桌面」，系统会弹出确认框，确认后即可放到桌面。\n\n若一键添加没有反应，请使用系统入口：长按桌面空白处（或双指捏合）→ 小部件 → 全部 / 安卓小部件 → 知历，选择对应小组件。\n\nHyperOS / MIUI 提示：部分版本的小部件中心只展示可下载的小部件，安卓标准小部件入口在「全部 → 安卓小部件」。若列表暂时没有知历，请重启手机或清除「系统桌面」缓存后再查看。"
+        )
+        WidgetPinCard("知历 · 今日", "2×2", "农历大字、干支、宜忌与当前时辰", TodayWidgetProvider::class.java, state)
+        WidgetPinCard("知历 · 月历", "4×5", "整月日历：农历、节气、休 / 班角标", MonthWidgetProvider::class.java, state)
+        WidgetPinCard("知历 · 时辰表盘", "2×2", "十二时辰圆盘、当前时辰与当令经络", DialWidgetProvider::class.java, state)
+        InfoBlock(
+            "刷新与点击",
+            "小组件约每 30 分钟由系统刷新一次；打开知历、修改主题或显示开关后立即刷新。点按小组件会直接打开知历对应页面。"
+        )
+        Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun WidgetPinCard(title: String, size: String, desc: String, provider: Class<*>, state: AppState) {
+    val c = LocalZh.current
+    val ctx = LocalContext.current
+    ZhCard(Modifier.fillMaxWidth().padding(vertical = 4.dp), padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.text)
+                Text(size, fontSize = 10.5.sp, color = c.accentB, modifier = Modifier.padding(top = 1.dp))
+                Text(desc, fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(top = 3.dp), lineHeight = 16.sp)
+            }
+            Spacer(Modifier.width(10.dp))
+            ZhButton("添加到桌面") { pinWidget(ctx, provider, state) }
+        }
+    }
+}
+
+@Composable
 private fun AboutPage() {
     val c = LocalZh.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(4.dp))
         ZhCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), padding = 18.dp) {
             Text("知历", fontFamily = Serif, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.text)
-            Text("安卓无广告万年历 · 版本 1.3.0", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 3.dp))
+            Text("安卓无广告万年历 · 版本 1.3.1", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 3.dp))
             Spacer(Modifier.height(8.dp))
             Text("安静、无广告的日历：万年历黄历、中国法定节假日与调休（自动更新）、十二时辰知识。", fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp)
         }
         InfoBlock(
             "功能一览",
-            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、表盘 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。"
+            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、表盘 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。"
         )
         InfoBlock(
             "数据来源",

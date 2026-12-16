@@ -5,7 +5,7 @@
 界面视觉、交互设计与十二时辰表盘均为原创设计。
 
 - 包名：`com.zhili.calendar`
-- 版本：**1.3.0（versionCode 2）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
+- 版本：**1.3.1（versionCode 3）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
 - 技术栈：Kotlin 1.9.22 · Jetpack Compose（BOM 2024.02.02，Material3）· AGP 8.2.1 / Gradle 8.2.1 · JDK 17
 - 零广告：不集成任何广告 / 统计 / 推送 SDK，没有账号与内购；仅申请 `INTERNET` 权限用于自动获取公开的法定节假日数据，不上传任何个人数据
 
@@ -44,6 +44,11 @@
 - **多源回退与离线兜底**：按顺序尝试 jsDelivr CDN、GitHub Raw、Fastly CDN 三个 HTTPS 源；网络不可用时继续使用内置 2026 / 2027 数据与上次成功同步的缓存
 - **数据来源**：开放节假日数据 [holiday-cn](https://github.com/NateScarlet/holiday-cn)（MIT，依据国务院办公厅公开通知整理），每年一个 JSON；只下载公开数据，不上传任何个人信息
 - **界面修正**：底部 Tab「时辰」「假日」图标按原型补齐；节假日页标题改为「国务院办公厅放假安排 · 自动更新」
+
+### V1.3.1
+
+- **桌面小组件适配增强**：三款小组件补充预览图与小米 / HyperOS 小部件版本标记（`miuiWidgetVersion`）
+- **一键添加到桌面**：新增「我的 → 桌面小组件」页面，可分别添加「今日」「月历」「时辰表盘」；「我的」首页的小组件卡片同样支持点按添加，并提供 HyperOS / MIUI 的系统入口指引（长按桌面空白处 → 小部件 → 全部 / 安卓小部件 → 知历）
 
 ### 明确不做
 
@@ -107,6 +112,7 @@ app/src/test/java/com/zhili/calendar/
 ├── core/*Test.kt                56 个纯 JVM 测试（历法 / 时辰 / 节假日 / 节假日同步 / 色板 / 纪念日 / 日期网格）
 └── AndroidLayerTest.kt          Robolectric 测试（偏好持久化、自动/手动数据合并优先级、提醒计划、日签与小组件渲染）
 app/src/test/resources/          holiday-cn 2026 / 2027 样例 JSON（用于校验转换结果与内置数据一致）
+app/src/main/res/drawable-nodpi/ 三款桌面小组件的预览图（widget_preview_*.png）
 ```
 
 ## 构建与测试
