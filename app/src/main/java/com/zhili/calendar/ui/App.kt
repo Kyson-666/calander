@@ -1,0 +1,369 @@
+package com.zhili.calendar.ui
+
+import android.app.Activity
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.activity.compose.BackHandler
+import com.zhili.calendar.core.Anniversary
+import com.zhili.calendar.core.Dates
+import com.zhili.calendar.core.HolidayYear
+import com.zhili.calendar.core.Palettes
+import com.zhili.calendar.core.ShichenData
+import com.zhili.calendar.data.AppPrefs
+import com.zhili.calendar.remind.Chime
+import com.zhili.calendar.remind.Reminders
+import com.zhili.calendar.widget.WidgetUpdater
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
+
+data class DisplayFlags(val lunar: Boolean, val term: Boolean, val badge: Boolean, val seconds: Boolean, val tips: Boolean)
+
+/** 应用内存状态：集中管理选中的日期、外观、开关与弹层。所有偏好改动立即写入 SharedPreferences。 */
+class AppState(val ctx: Context, val prefs: AppPrefs) {
+    var tab by mutableStateOf("calendar")
+    var viewYear by mutableIntStateOf(today().year)
+    var viewMonth by mutableIntStateOf(today().monthValue)
+    var selected by mutableStateOf(Dates.key(today()))
+    var viewMode by mutableStateOf("month")
+    var sheet by mutableStateOf("")
+    var shichenSheetIdx by mutableIntStateOf(-1)
+    var subPage by mutableStateOf("")
+    var theme by mutableStateOf(prefs.theme)
+    var senior by mutableStateOf(prefs.senior)
+    var weekStart by mutableIntStateOf(prefs.weekStart)
+    var flags by mutableStateOf(DisplayFlags(prefs.showLunar, prefs.showTerm, prefs.showBadge, prefs.showSeconds, prefs.showTips))
+    var remindersOn by mutableStateOf(prefs.remindersOn)
+    var remindWork by mutableStateOf(prefs.remindWork)
+    var remindTerm by mutableStateOf(prefs.remindTerm)
+    var remindAnniv by mutableStateOf(prefs.remindAnniversary)
+    var soundOn by mutableStateOf(prefs.soundOn)
+    var holidayYears by mutableStateOf<Map<Int, HolidayYear>>(prefs.holidayYears())
+    var holidayYear by mutableIntStateOf(today().year)
+    var holidayScrollBottom by mutableStateOf(false)
+    var anniversaries by mutableStateOf(prefs.loadAnniversaries())
+    var editingAnniv by mutableStateOf<Anniversary?>(null)
+    var annivDialogOpen by mutableStateOf(false)
+    var toast by mutableStateOf("")
+    var toastSeq by mutableIntStateOf(0)
+
+    init {
+        if (holidayYear !in holidayYears.keys) holidayYear = holidayYears.keys.lastOrNull() ?: today().year
+    }
+
+    fun say(msg: String) {
+        toast = msg
+        toastSeq++
+    }
+
+    fun selectedDate(): LocalDate = Dates.parse(selected)
+
+    fun today(): LocalDate = LocalDate.now()
+
+    fun select(d: LocalDate) {
+        selected = Dates.key(d)
+        viewYear = d.year
+        viewMonth = d.monthValue
+    }
+
+    fun shiftMonth(delta: Int) {
+        val ym = YearMonth.of(viewYear, viewMonth).plusMonths(delta.toLong())
+        viewYear = ym.year
+        viewMonth = ym.monthValue
+    }
+
+    fun shiftWeek(delta: Int) {
+        select(selectedDate().plusDays(delta * 7L))
+    }
+
+    fun shift(delta: Int) {
+        if (viewMode == "week") shiftWeek(delta) else shiftMonth(delta)
+    }
+
+    fun goToday() = select(LocalDate.now())
+
+    fun applyViewMode(m: String) {
+        viewMode = m
+        if (m == "week") {
+            val d = selectedDate()
+            viewYear = d.year
+            viewMonth = d.monthValue
+        }
+    }
+
+    fun applyTheme(id: String) {
+        theme = id
+        prefs.theme = id
+        WidgetUpdater.updateAll(ctx)
+    }
+
+    fun applySenior(v: Boolean) {
+        senior = v
+        prefs.senior = v
+        WidgetUpdater.updateAll(ctx)
+    }
+
+    fun applyWeekStart(v: Int) {
+        weekStart = v
+        prefs.weekStart = v
+    }
+
+    fun applyFlags(f: DisplayFlags) {
+        flags = f
+        prefs.showLunar = f.lunar
+        prefs.showTerm = f.term
+        prefs.showBadge = f.badge
+        prefs.showSeconds = f.seconds
+        prefs.showTips = f.tips
+        WidgetUpdater.updateAll(ctx)
+    }
+
+    fun applyRemindersOn(v: Boolean) {
+        remindersOn = v
+        prefs.remindersOn = v
+        if (v) Reminders.reschedule(ctx) else Reminders.cancelAll(ctx)
+    }
+
+    fun applyRemindWork(v: Boolean) {
+        remindWork = v
+        prefs.remindWork = v
+        if (remindersOn) Reminders.reschedule(ctx)
+    }
+
+    fun applyRemindTerm(v: Boolean) {
+        remindTerm = v
+        prefs.remindTerm = v
+        if (remindersOn) Reminders.reschedule(ctx)
+    }
+
+    fun applyRemindAnniv(v: Boolean) {
+        remindAnniv = v
+        prefs.remindAnniversary = v
+        if (remindersOn) Reminders.reschedule(ctx)
+    }
+
+    fun applySoundOn(v: Boolean) {
+        soundOn = v
+        prefs.soundOn = v
+    }
+
+    fun applyHolidayYear(y: Int) {
+        holidayYear = y
+    }
+
+    fun saveAnniv(list: List<Anniversary>) {
+        anniversaries = list
+        prefs.saveAnniversaries(list)
+        if (remindersOn) Reminders.reschedule(ctx)
+    }
+
+    fun reloadHolidayYears() {
+        holidayYears = prefs.holidayYears()
+        if (holidayYear !in holidayYears.keys) holidayYear = holidayYears.keys.lastOrNull() ?: today().year
+        if (remindersOn) Reminders.reschedule(ctx)
+        WidgetUpdater.updateAll(ctx)
+    }
+
+    fun openAnnivEditor(a: Anniversary?) {
+        editingAnniv = a
+        annivDialogOpen = true
+    }
+}
+
+@Composable
+fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>? = null) {
+    val ctx = LocalContext.current
+    val state = remember { AppState(ctx, prefs) }
+    val reqValue = tabRequest?.value ?: ""
+    LaunchedEffect(reqValue) {
+        val tab = reqValue.substringBefore("|")
+        if (tab.isNotEmpty()) {
+            state.tab = tab
+            state.subPage = ""
+            state.sheet = ""
+        }
+    }
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            val ms = 1000 - (System.currentTimeMillis() % 1000)
+            delay(if (ms in 50..1000) ms else 500)
+        }
+    }
+
+    val minutesNow = now.hour * 60 + now.minute
+    val palette = remember(state.theme, minutesNow) { Palettes.forTheme(state.theme, minutesNow / 60.0) }
+    val colors = remember(palette) { paletteToColors(palette) }
+
+    // 时辰提示音：跨入新时辰且开关打开时轻响一声（默认关闭）
+    val curSc = ShichenData.indexOf(now.hour)
+    var lastSc by remember { mutableStateOf(curSc) }
+    LaunchedEffect(curSc) {
+        if (curSc != lastSc) {
+            lastSc = curSc
+            if (state.soundOn) Chime.play(ctx)
+        }
+    }
+
+    val view = LocalView.current
+    val activity = ctx as? Activity
+    if (activity != null) {
+        androidx.compose.runtime.SideEffect {
+            val w = activity.window
+            if (w != null) {
+                WindowCompat.getInsetsController(w, view).apply {
+                    isAppearanceLightStatusBars = colors.light
+                    isAppearanceLightNavigationBars = colors.light
+                }
+            }
+        }
+    }
+
+    val baseDensity = LocalDensity.current
+    val fontScale = if (state.senior) 1.2f else 1f
+    CompositionLocalProvider(
+        LocalZh provides colors,
+        LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * fontScale)
+    ) {
+        MaterialTheme(
+            colorScheme = if (colors.light) lightColorScheme(primary = colors.accent, background = colors.bgMid, surface = colors.panel)
+            else darkColorScheme(primary = colors.accent, background = colors.bgMid, surface = colors.panel)
+        ) {
+            BackHandler(enabled = state.sheet.isNotEmpty() || state.subPage.isNotEmpty() || state.tab != "calendar") {
+                when {
+                    state.sheet.isNotEmpty() -> state.sheet = ""
+                    state.subPage.isNotEmpty() -> state.subPage = ""
+                    else -> state.tab = "calendar"
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(0f to colors.bgTop, 0.52f to colors.bgMid, 1f to colors.bgBottom))
+            ) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when {
+                            state.subPage.isNotEmpty() -> SubPageHost(state, now)
+                            state.tab == "calendar" -> CalendarScreen(state, now)
+                            state.tab == "shichen" -> ShichenScreen(state, now)
+                            state.tab == "holiday" -> HolidayScreen(state, now)
+                            else -> MineScreen(state, now)
+                        }
+                    }
+                    BottomBar(state)
+                }
+                ToastHost(state)
+                if (state.sheet == "detail") DayDetailSheet(state, now)
+                if (state.sheet == "shichen") ShichenSheet(state, now)
+                if (state.annivDialogOpen) AnnivEditorDialog(state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(state: AppState) {
+    val c = LocalZh.current
+    Column(Modifier.fillMaxWidth().background(c.bgBottom.copy(alpha = 0.94f))) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+        Row(Modifier.fillMaxWidth().height(58.dp)) {
+            val items = listOf("calendar" to "日历", "shichen" to "时辰", "holiday" to "假日", "mine" to "我的")
+            items.forEach { (id, label) ->
+                val on = state.tab == id && state.subPage.isEmpty()
+                val tint = if (on) c.accent else c.muted
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            state.subPage = ""
+                            state.tab = id
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                ) {
+                    TabIcon(id, tint)
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        label,
+                        fontSize = 10.5.sp,
+                        color = if (on) c.accentB else c.muted,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.ToastHost(state: AppState) {
+    val c = LocalZh.current
+    val msg = state.toast
+    val seq = state.toastSeq
+    if (msg.isNotEmpty()) {
+        LaunchedEffect(seq) {
+            delay(2200)
+            if (state.toastSeq == seq) state.toast = ""
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 24.dp, end = 24.dp, bottom = 92.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(c.panel.copy(alpha = 0.97f))
+                .then(Modifier)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Text(msg, color = c.text, fontSize = 12.5.sp, textAlign = TextAlign.Center)
+        }
+    }
+}

@@ -1,0 +1,282 @@
+package com.zhili.calendar
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import androidx.test.core.app.ApplicationProvider
+import com.zhili.calendar.core.Anniversary
+import com.zhili.calendar.core.Holidays
+import com.zhili.calendar.core.LunarEngine
+import com.zhili.calendar.data.AppPrefs
+import com.zhili.calendar.remind.Reminders
+import com.zhili.calendar.share.PosterRenderer
+import com.zhili.calendar.widget.WidgetRenderer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/**
+ * Android 层（SharedPreferences、提醒计划、日签渲染、小组件渲染）的 JVM 测试，
+ * 借助 Robolectric 在无真机 / 模拟器的环境下验证代码路径。
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class AndroidLayerTest {
+    private lateinit var ctx: Context
+    private lateinit var prefs: AppPrefs
+
+    @Before
+    fun setUp() {
+        ctx = ApplicationProvider.getApplicationContext()
+        prefs = AppPrefs(ctx)
+    }
+
+    @Test
+    fun prefs_defaultsAndPersistence() {
+        assertEquals("auto", prefs.theme)
+        assertFalse(prefs.senior)
+        assertEquals(1, prefs.weekStart)
+        assertTrue(prefs.showLunar)
+        assertTrue(prefs.showTerm)
+        assertTrue(prefs.showBadge)
+        assertTrue(prefs.showSeconds)
+        assertTrue(prefs.showTips)
+        assertFalse(prefs.remindersOn)
+        assertTrue(prefs.remindWork)
+        assertTrue(prefs.remindTerm)
+        assertTrue(prefs.remindAnniversary)
+        assertFalse(prefs.soundOn)
+        assertEquals("", prefs.customPackJson)
+        assertEquals("", prefs.anniversariesJson)
+        assertEquals(emptyList<Anniversary>(), prefs.loadAnniversaries())
+        assertNull(prefs.customPack())
+        assertEquals(listOf(2026, 2027), prefs.holidayYears().keys.toList())
+        assertEquals(Holidays.BUILTIN_VERSION, prefs.packVersion())
+
+        prefs.theme = "jade"
+        prefs.senior = true
+        prefs.weekStart = 0
+        prefs.showLunar = false
+        prefs.showSeconds = false
+        prefs.soundOn = true
+        val again = AppPrefs(ctx)
+        assertEquals("jade", again.theme)
+        assertTrue(again.senior)
+        assertEquals(0, again.weekStart)
+        assertFalse(again.showLunar)
+        assertFalse(again.showSeconds)
+        assertTrue(again.soundOn)
+        assertTrue(again.showTerm)
+    }
+
+    @Test
+    fun anniversaries_roundTrip() {
+        val list = listOf(
+            Anniversary("id-1", "母亲生日", "lunar", 11, 8, null, false, true),
+            Anniversary("id-2", "结婚纪念日", "solar", 5, 20, 2020, false, false),
+            Anniversary("id-3", "闰月生日", "lunar", 6, 15, 1990, true, true)
+        )
+        prefs.saveAnniversaries(list)
+        val loaded = AppPrefs(ctx).loadAnniversaries()
+        assertEquals(3, loaded.size)
+        assertEquals(list[0], loaded[0])
+        assertEquals(list[1], loaded[1])
+        assertEquals(2020, loaded[1].year)
+        assertFalse(loaded[1].remind)
+        assertEquals(list[2], loaded[2])
+        assertTrue(loaded[2].leap)
+        // 损坏数据不崩溃，返回空列表
+        prefs.anniversariesJson = "{not-json"
+        assertEquals(emptyList<Anniversary>(), prefs.loadAnniversaries())
+    }
+
+    @Test
+    fun customPack_importOverrideAndClear() {
+        val custom = """
+            {"schema":1,"version":"2028.01","years":{"2028":{"doc":"测试文件","pub":"2027-11-01","items":[
+              {"name":"元旦","start":"2028-01-01","end":"2028-01-03","work":[]},
+              {"name":"春节","start":"2028-01-25","end":"2028-02-02","work":["2028-01-23","2028-02-05"]}
+            ]},"2027":{"items":[{"name":"测试覆盖","start":"2027-01-01","end":"2027-01-02"}]}}}
+        """.trimIndent()
+        prefs.saveCustomPack(custom)
+        val again = AppPrefs(ctx)
+        assertNotNull(again.customPack())
+        assertEquals(listOf(2026, 2027, 2028), again.holidayYears().keys.toList())
+        // 2026 保持内置
+        assertEquals(7, again.holidayYears().getValue(2026).items.size)
+        // 2027 被自定义覆盖
+        assertEquals(1, again.holidayYears().getValue(2027).items.size)
+        assertEquals("测试覆盖", again.holidayYears().getValue(2027).items[0].name)
+        // 2028 新增
+        val y28 = again.holidayYears().getValue(2028)
+        assertEquals("测试文件", y28.doc)
+        assertEquals(2, y28.items.size)
+        assertEquals(3, y28.items[0].days)
+        assertEquals(listOf("2028-01-23", "2028-02-05"), y28.items[1].work)
+        assertTrue(again.packVersion().contains("2028.01"))
+        assertTrue(again.packVersion().contains(Holidays.BUILTIN_VERSION))
+        // 标记与下一个假期生效
+        val marks = Holidays.marks(again.holidayYears().values)
+        assertEquals("rest", marks.getValue("2028-01-01").type)
+        assertEquals("work", marks.getValue("2028-02-05").type)
+        val occ = Holidays.next("2027-12-31", again.holidayYears().values)!!
+        assertEquals("元旦", occ.item.name)
+        assertEquals(2028, occ.holiday.year)
+        // 移除后恢复内置
+        again.clearCustomPack()
+        assertEquals("", again.customPackJson)
+        assertEquals(listOf(2026, 2027), again.holidayYears().keys.toList())
+        assertEquals(7, again.holidayYears().getValue(2027).items.size)
+        // 损坏的自定义数据包被忽略
+        again.customPackJson = "garbage"
+        assertNull(again.customPack())
+        assertEquals(listOf(2026, 2027), again.holidayYears().keys.toList())
+    }
+
+    @Test
+    fun reminderPlans_workTermAnniversary() {
+        prefs.remindersOn = true
+        prefs.saveAnniversaries(
+            listOf(
+                Anniversary("a", "圣诞纪念", "solar", 12, 25, null, false, true),
+                Anniversary("b", "今天生日", "lunar", 11, 8, null, false, true),
+                Anniversary("c", "不提醒", "solar", 12, 26, null, false, false)
+            )
+        )
+        val now = LocalDateTime.of(2026, 12, 16, 12, 0)
+        val plans = Reminders.buildPlans(prefs, now)
+        // 节气 1 + 纪念日 1（今天 09:00 的农历生日已过，不再提醒） + 2027 年 5 个调休上班日 × 2
+        assertEquals(1 + 1 + 5 * 2, plans.size)
+        assertEquals(plans.sortedBy { it.at }, plans)
+        // 第一条：冬至
+        val first = plans.first()
+        assertEquals(LocalDateTime.of(2026, 12, 22, 9, 0), first.at)
+        assertEquals("冬至 · 节气", first.title)
+        assertTrue("冬至" in first.text && "12月22日" in first.text && "04:50" in first.text)
+        // 第二条：圣诞纪念日
+        val second = plans[1]
+        assertEquals(LocalDateTime.of(2026, 12, 25, 9, 0), second.at)
+        assertEquals("圣诞纪念", second.title)
+        // 不含「不提醒」的纪念日，也不含今天的农历生日
+        assertTrue(plans.none { it.title == "不提醒" })
+        assertTrue(plans.none { it.title == "今天生日" })
+        // 调休上班：2027-01-31 前一天 20:00 与当天 07:30
+        assertTrue(plans.any { it.title == "调休上班提醒" && it.at == LocalDateTime.of(2027, 1, 30, 20, 0) && "1月31日" in it.text })
+        assertTrue(plans.any { it.title == "调休上班提醒" && it.at == LocalDateTime.of(2027, 1, 31, 7, 30) })
+        assertTrue(plans.any { it.title == "调休上班提醒" && it.at == LocalDateTime.of(2027, 10, 8, 20, 0) && "10月9日" in it.text })
+        // 不包含已过去的 2026 年调休日
+        assertTrue(plans.none { it.at.year == 2026 && it.title == "调休上班提醒" })
+
+        // 冬至当天 10:00 之后再算：节气顺延到小寒
+        val plansAfter = Reminders.buildPlans(prefs, LocalDateTime.of(2026, 12, 22, 10, 0))
+        val term = plansAfter.first { it.title.endsWith("· 节气") }
+        assertEquals("小寒 · 节气", term.title)
+        assertEquals(LocalDateTime.of(2027, 1, 5, 9, 0), term.at)
+        assertTrue("01-05" != term.text && "1月5日" in term.text && "22:09" in term.text)
+
+        // 子开关关闭
+        prefs.remindWork = false
+        val noWork = Reminders.buildPlans(prefs, now)
+        assertTrue(noWork.none { it.title == "调休上班提醒" })
+        assertEquals(2, noWork.size)
+        prefs.remindWork = true
+        prefs.remindTerm = false
+        val noTerm = Reminders.buildPlans(prefs, now)
+        assertTrue(noTerm.none { it.title.endsWith("· 节气") })
+        assertEquals(1 + 5 * 2, noTerm.size)
+        prefs.remindTerm = true
+        prefs.remindAnniversary = false
+        assertEquals(11, Reminders.buildPlans(prefs, now).size)
+        prefs.remindAnniversary = true
+        // 总开关关闭 → 无计划
+        prefs.remindersOn = false
+        assertTrue(Reminders.buildPlans(prefs, now).isEmpty())
+    }
+
+    @Test
+    fun reminderPlans_capAt24() {
+        prefs.remindersOn = true
+        // 23 个纪念日 + 节气（+ 调休 10 条）→ 截断为 24 条且仍按时间排序
+        val list = (1..23).map { Anniversary("id$it", "纪念日$it", "solar", (it % 12) + 1, (it % 27) + 1, null, false, true) }
+        prefs.saveAnniversaries(list)
+        val plans = Reminders.buildPlans(prefs, LocalDateTime.of(2026, 12, 16, 12, 0))
+        assertEquals(24, plans.size)
+        assertEquals(plans.sortedBy { it.at }, plans)
+    }
+
+    @Test
+    fun posterRenderer_outputs1080x1920Png() {
+        val info = LunarEngine.day(2026, 12, 16)
+        val now = LocalDateTime.of(2026, 12, 16, 11, 33, 0)
+        for (theme in listOf("ink", "paper", "jade")) {
+            prefs.theme = theme
+            val f = PosterRenderer.buildPoster(ctx, prefs, info, LocalDate.of(2026, 12, 16), now)
+            assertTrue("海报文件不存在", f.exists())
+            assertTrue("海报太小：${f.length()}", f.length() > 15_000)
+            assertTrue(f.name.endsWith(".png"))
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.absolutePath, opts)
+            assertEquals(1080, opts.outWidth)
+            assertEquals(1920, opts.outHeight)
+            assertEquals("image/png", opts.outMimeType)
+            val full = BitmapFactory.decodeFile(f.absolutePath)
+            assertNotNull(full)
+            // 背景渐变不透明
+            assertEquals(255, Color.alpha(full.getPixel(1080 / 2, 1920 / 2)))
+            full.recycle()
+        }
+        // 节气日与节日也能正常渲染
+        val dz = PosterRenderer.buildPoster(ctx, prefs, LunarEngine.day(2026, 12, 22), LocalDate.of(2026, 12, 22), now)
+        assertTrue(dz.length() > 15_000)
+    }
+
+    @Test
+    fun widgetRenderers_produceOpaqueBitmaps() {
+        for (theme in listOf("auto", "ink", "paper")) {
+            prefs.theme = theme
+            val today = WidgetRenderer.renderToday(ctx, prefs, 150, 150, 2f)
+            assertEquals(300, today.width)
+            assertEquals(300, today.height)
+            assertEquals(255, Color.alpha(today.getPixel(150, 150)))
+            assertEquals("圆角外应为透明", 0, Color.alpha(today.getPixel(0, 0)))
+            today.recycle()
+
+            val month = WidgetRenderer.renderMonth(ctx, prefs, 250, 220, 2f)
+            assertEquals(500, month.width)
+            assertEquals(440, month.height)
+            assertEquals(255, Color.alpha(month.getPixel(250, 220)))
+            month.recycle()
+
+            val dial = WidgetRenderer.renderDial(ctx, prefs, 150, 150, 2f)
+            assertEquals(300, dial.width)
+            assertEquals(300, dial.height)
+            assertEquals(255, Color.alpha(dial.getPixel(150, 150)))
+            dial.recycle()
+        }
+        // 关闭月份小组件的角标 / 农历开关不应崩溃
+        prefs.showBadge = false
+        prefs.showLunar = false
+        prefs.showTips = false
+        val month2 = WidgetRenderer.renderMonth(ctx, prefs, 250, 220, 1.5f)
+        assertEquals(375, month2.width)
+        assertNotEquals(0, month2.getPixel(100, 100))
+        month2.recycle()
+        // 极端小尺寸也能渲染
+        val tiny = WidgetRenderer.renderDial(ctx, prefs, 40, 40, 1f)
+        assertEquals(60, tiny.width)
+        tiny.recycle()
+    }
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">知历</string>
+    <string name="wallpaper_label">知历 · 时辰表盘</string>
+    <string name="wallpaper_desc">十二时辰圆盘动态壁纸：随真实时间转动，高亮当前时辰与当令经络。</string>
+    <string name="widget_today_label">知历 · 今日</string>
+    <string name="widget_today_desc">今日农历、宜忌与当前时辰（2×2）</string>
+    <string name="widget_month_label">知历 · 月历</string>
+    <string name="widget_month_desc">整月日历：农历、节气、休 / 班角标（4×5）</string>
+    <string name="widget_dial_label">知历 · 时辰表盘</string>
+    <string name="widget_dial_desc">十二时辰圆盘与当前时辰（2×2）</string>
+</resources>
