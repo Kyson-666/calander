@@ -5,6 +5,9 @@ import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -48,13 +51,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zhili.calendar.BuildConfig
 import com.zhili.calendar.core.Anniversaries
 import com.zhili.calendar.core.Anniversary
 import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.HolidayPack
 import com.zhili.calendar.core.Holidays
 import com.zhili.calendar.core.Palettes
+import com.zhili.calendar.core.Update
+import com.zhili.calendar.core.UpdateInfo
 import com.zhili.calendar.data.HolidayUpdater
+import com.zhili.calendar.data.UpdateManager
 import com.zhili.calendar.remind.Reminders
 import com.zhili.calendar.share.PosterRenderer
 import com.zhili.calendar.widget.DialWidgetProvider
@@ -255,9 +262,18 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-            MoreRow("隐私与权限", "无广告 · 仅联网更新节假日 · 不上传数据") { state.subPage = "privacy" }
+            MoreRow(
+                "检查更新",
+                when {
+                    state.updateInfo != null -> "发现新版本 v${state.updateInfo!!.version}"
+                    state.updateError.isNotEmpty() -> "上次检查失败 · 点按重试"
+                    else -> "当前版本 ${BuildConfig.VERSION_NAME}"
+                }
+            ) { state.subPage = "update" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-            MoreRow("关于知历", "版本 1.3.1") { state.subPage = "about" }
+            MoreRow("隐私与权限", "无广告 · 仅联网更新节假日与检查版本 · 不上传数据") { state.subPage = "privacy" }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+            MoreRow("关于知历", "版本 ${BuildConfig.VERSION_NAME}") { state.subPage = "about" }
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -320,6 +336,7 @@ fun SubPageHost(state: AppState, now: LocalDateTime) {
     val title = when (state.subPage) {
         "anniversary" -> "农历生日与纪念日"
         "widgets" -> "桌面小组件"
+        "update" -> "检查更新"
         "datapack" -> "节假日数据"
         "privacy" -> "隐私与权限"
         "about" -> "关于知历"
@@ -340,6 +357,7 @@ fun SubPageHost(state: AppState, now: LocalDateTime) {
         when (state.subPage) {
             "anniversary" -> AnniversaryPage(state, now)
             "widgets" -> WidgetsPage(state)
+            "update" -> UpdatePage(state)
             "datapack" -> DataPackPage(state)
             "privacy" -> PrivacyPage()
             "about" -> AboutPage()
@@ -695,11 +713,11 @@ private fun PrivacyPage() {
         Spacer(Modifier.height(4.dp))
         InfoBlock(
             "无广告 · 无统计 SDK · 不上传个人数据",
-            "知历不集成广告、资讯流、统计或推送 SDK，应用内没有账号、会员内购与云同步。应用仅通过 HTTPS 下载公开的法定节假日安排 JSON，不会读取、上传或共享你的个人信息、日程、纪念日与使用记录。"
+            "知历不集成广告、资讯流、统计或推送 SDK，应用内没有账号、会员内购与云同步。应用仅通过 HTTPS 下载公开的法定节假日安排 JSON、检查 GitHub Release 版本信息与下载新版本安装包，不会读取、上传或共享你的个人信息、日程、纪念日与使用记录。"
         )
         InfoBlock(
-            "声明的权限（三项）",
-            "· INTERNET：仅用于自动下载公开的法定节假日安排（开放节假日数据源），不访问其他网络地址，不上传任何数据。\n· POST_NOTIFICATIONS（Android 13+）：仅用于「本地提醒」弹通知，开启提醒开关时才会向你申请。\n· RECEIVE_BOOT_COMPLETED：开机后重新安排已开启的本地提醒。\n\n不申请：定位、通讯录、存储、相机、麦克风、日历读写等任何其他权限。"
+            "声明的权限（四项）",
+            "· INTERNET：用于自动下载公开的法定节假日安排、检查版本更新与下载新版本安装包，不访问其他无关网络地址，不上传任何数据。\n· REQUEST_INSTALL_PACKAGES：仅在你点击「下载并安装」新版本时，调起系统安装器安装更新包；需要你手动允许「安装未知应用」。\n· POST_NOTIFICATIONS（Android 13+）：仅用于「本地提醒」弹通知，开启提醒开关时才会向你申请。\n· RECEIVE_BOOT_COMPLETED：开机后重新安排已开启的本地提醒。\n\n不申请：定位、通讯录、存储、相机、麦克风、日历读写等任何其他权限。"
         )
         InfoBlock(
             "无需额外权限的系统能力",
@@ -714,6 +732,156 @@ private fun PrivacyPage() {
             "lunar-java 1.7.9（6tail，MIT 许可）：纯本地农历 / 节气 / 干支 / 黄历计算库，不包含网络与广告代码。\n法定节假日数据：holiday-cn（MIT 许可，依据国务院办公厅公开通知整理）。"
         )
         Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun UpdatePage(state: AppState) {
+    val c = LocalZh.current
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val info: UpdateInfo? = state.updateInfo
+
+    fun runCheck(force: Boolean) {
+        if (state.updateChecking) return
+        state.updateChecking = true
+        state.updateError = ""
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                try {
+                    UpdateManager.checkBlocking(ctx.applicationContext, BuildConfig.VERSION_NAME, force)
+                } catch (e: Exception) {
+                    UpdateManager.CheckResult(false, null, "检查失败：${e.message ?: "网络不可用"}", 0L)
+                }
+            }
+            state.updateChecking = false
+            applyUpdateResult(state, res, promptOnNew = false)
+            if (res.ok) state.say(if (res.info != null) "发现新版本 ${res.info.version}" else "已是最新版本")
+            else state.say("检查更新失败，请检查网络后重试")
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+        Spacer(Modifier.height(4.dp))
+        ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("知历", fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text)
+                    Text("当前版本 ${BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 2.dp))
+                    Text(
+                        if (state.updateCheckedAt > 0) "上次检查：${formatUpdateTime(state.updateCheckedAt)}" else "尚未检查过更新",
+                        fontSize = 10.5.sp, color = c.muted, modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                ZhButton(if (state.updateChecking) "检查中…" else "检查更新", enabled = !state.updateChecking) { runCheck(true) }
+            }
+        }
+
+        if (info != null) {
+            Spacer(Modifier.height(6.dp))
+            ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+                Text("发现新版本 v${info.version}", fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.accentB)
+                if (info.title.isNotBlank() && info.title != "v${info.version}") {
+                    Text(info.title, fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+                }
+                if (info.apkSize > 0) {
+                    Text("安装包大小：${Update.formatSize(info.apkSize)}", fontSize = 11.sp, color = c.text2, modifier = Modifier.padding(top = 4.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("版本特性", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Spacer(Modifier.height(4.dp))
+                val notes = Update.cleanNotes(info.notes)
+                Text(
+                    if (notes.isNotBlank()) notes else "该版本没有填写更新说明，可前往 GitHub 发布页查看。",
+                    fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp
+                )
+
+                Spacer(Modifier.height(12.dp))
+                if (state.updateDownloading) {
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(c.hairline)) {
+                        Box(Modifier.fillMaxWidth(state.updateProgress.coerceIn(0f, 1f)).height(6.dp).background(c.accent))
+                    }
+                    Text("正在下载… ${(state.updateProgress * 100).toInt()}%", fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(top = 6.dp))
+                } else {
+                    ZhButton("下载并安装", Modifier.fillMaxWidth()) {
+                        state.updateDownloading = true
+                        state.updateProgress = 0f
+                        scope.launch {
+                            val handler = Handler(Looper.getMainLooper())
+                            val result = withContext(Dispatchers.IO) {
+                                try {
+                                    Result.success(UpdateManager.downloadApk(ctx.applicationContext, info) { p ->
+                                        handler.post { state.updateProgress = p }
+                                    })
+                                } catch (e: Exception) {
+                                    Result.failure(e)
+                                }
+                            }
+                            state.updateDownloading = false
+                            val file = result.getOrNull()
+                            if (file == null) {
+                                state.updateError = "下载失败：${result.exceptionOrNull()?.message ?: "未知错误"}"
+                                state.say("下载失败，请检查网络后重试")
+                            } else {
+                                state.updateProgress = 1f
+                                if (!UpdateManager.canInstall(ctx)) {
+                                    UpdateManager.openInstallPermission(ctx)
+                                    state.say("请允许「知历」安装未知应用，返回后再次点击下载并安装")
+                                } else if (UpdateManager.installApk(ctx, file)) {
+                                    state.say("已调起系统安装器")
+                                } else {
+                                    state.say("无法调起系统安装器")
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "查看 GitHub 发布页 ›",
+                    fontSize = 11.5.sp, color = c.accentB,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            try {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.releaseUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (e: Exception) {
+                                state.say("无法打开浏览器")
+                            }
+                        }
+                        .padding(vertical = 4.dp)
+                )
+            }
+        } else if (state.updateError.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+                Text("检查更新失败", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Text(state.updateError, fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 4.dp), lineHeight = 18.sp)
+                Text("请确认网络连接后点击右上角「检查更新」重试。", fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(top = 4.dp), lineHeight = 17.sp)
+            }
+        } else if (!state.updateChecking) {
+            Spacer(Modifier.height(6.dp))
+            ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+                Text("已是最新版本", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Text("当前版本 ${BuildConfig.VERSION_NAME} 已是最新，有新版本时会在这里提示。", fontSize = 11.5.sp, color = c.text2, modifier = Modifier.padding(top = 4.dp), lineHeight = 18.sp)
+            }
+        }
+
+        InfoBlock(
+            "关于版本更新",
+            "知历通过 GitHub Release 发布完整安装包（非静默热更新）：应用启动时会在后台检查一次最新版本，发现更新且 12 小时内未提示过同版本时会弹窗提醒；也可随时在本页手动检查。\n\n点击「下载并安装」后，安装包会从 GitHub Release 通过 HTTPS 下载到应用私有目录，校验大小 / 摘要 / 文件头后交由系统安装器安装，需要你确认并为知历开启「安装未知应用」权限。更新不会清除你的设置、纪念日等本地数据。"
+        )
+        Spacer(Modifier.height(14.dp))
+    }
+}
+
+private fun formatUpdateTime(ms: Long): String {
+    return try {
+        val ldt = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault())
+        "${ldt.monthValue}月${ldt.dayOfMonth}日 ${String.format("%02d:%02d", ldt.hour, ldt.minute)}"
+    } catch (e: Exception) {
+        ""
     }
 }
 
@@ -762,13 +930,13 @@ private fun AboutPage() {
         Spacer(Modifier.height(4.dp))
         ZhCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), padding = 18.dp) {
             Text("知历", fontFamily = Serif, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.text)
-            Text("安卓无广告万年历 · 版本 1.3.1", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 3.dp))
+            Text("安卓无广告万年历 · 版本 ${BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 3.dp))
             Spacer(Modifier.height(8.dp))
             Text("安静、无广告的日历：万年历黄历、中国法定节假日与调休（自动更新）、十二时辰知识。", fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp)
         }
         InfoBlock(
             "功能一览",
-            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、表盘 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。"
+            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、表盘 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。"
         )
         InfoBlock(
             "数据来源",

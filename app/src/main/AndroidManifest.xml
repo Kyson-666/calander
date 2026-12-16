@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 本地提醒两项普通权限 + 仅用于自动获取公开法定节假日数据的网络权限；不上传任何个人数据 -->
+    <!-- 本地提醒两项普通权限 + 节假日自动更新与版本检查所需网络权限 + 应用内更新安装权限；不上传任何个人数据 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"

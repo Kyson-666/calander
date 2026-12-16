@@ -94,6 +94,28 @@ class AppPrefs(context: Context) {
         get() = sp.getString("last_sync_msg", "") ?: ""
         set(v) { sp.edit().putString("last_sync_msg", v).apply() }
 
+    // ---------- 版本更新检测状态 ----------
+
+    /** 上次成功检查版本更新的时间戳（毫秒），0 表示尚未检查 */
+    var lastUpdateCheckAt: Long
+        get() = sp.getLong("last_update_check_at", 0L)
+        set(v) { sp.edit().putLong("last_update_check_at", v).apply() }
+
+    /** 上次更新检查结果：ok（发现新版本）/ none（已是最新）/ fail / 空 */
+    var updateCheckStatus: String
+        get() = sp.getString("update_check_status", "") ?: ""
+        set(v) { sp.edit().putString("update_check_status", v).apply() }
+
+    /** 上次更新检查的结果说明（用于界面展示） */
+    var updateCheckMsg: String
+        get() = sp.getString("update_check_msg", "") ?: ""
+        set(v) { sp.edit().putString("update_check_msg", v).apply() }
+
+    /** 上次提示过的版本号，避免同一版本每次打开应用都弹窗 */
+    var lastPromptedUpdateVersion: String
+        get() = sp.getString("last_prompted_update_version", "") ?: ""
+        set(v) { sp.edit().putString("last_prompted_update_version", v).apply() }
+
     var anniversariesJson: String
         get() = sp.getString("anniversaries", "") ?: ""
         set(v) { sp.edit().putString("anniversaries", v).apply() }

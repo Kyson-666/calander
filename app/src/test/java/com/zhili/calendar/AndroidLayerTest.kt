@@ -318,4 +318,19 @@ class AndroidLayerTest {
         assertNull(prefs.autoPack())
         assertEquals(listOf(2026, 2027), prefs.holidayYears().keys.toList())
     }
+
+    @Test
+    fun updateCheckPrefs_persistAcrossInstances() {
+        assertEquals(0L, prefs.lastUpdateCheckAt)
+        assertEquals("", prefs.updateCheckStatus)
+        prefs.lastUpdateCheckAt = 1700000000000L
+        prefs.updateCheckStatus = "ok"
+        prefs.updateCheckMsg = "发现新版本 1.4.0"
+        prefs.lastPromptedUpdateVersion = "1.4.0"
+        val again = AppPrefs(ctx)
+        assertEquals(1700000000000L, again.lastUpdateCheckAt)
+        assertEquals("ok", again.updateCheckStatus)
+        assertEquals("发现新版本 1.4.0", again.updateCheckMsg)
+        assertEquals("1.4.0", again.lastPromptedUpdateVersion)
+    }
 }

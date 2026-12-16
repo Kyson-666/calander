@@ -15,10 +15,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -27,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,13 +53,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
+import com.zhili.calendar.BuildConfig
 import com.zhili.calendar.core.Anniversary
 import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.HolidayYear
 import com.zhili.calendar.core.Palettes
 import com.zhili.calendar.core.ShichenData
+import com.zhili.calendar.core.Update
+import com.zhili.calendar.core.UpdateInfo
 import com.zhili.calendar.data.AppPrefs
 import com.zhili.calendar.data.HolidayUpdater
+import com.zhili.calendar.data.UpdateManager
 import com.zhili.calendar.remind.Chime
 import com.zhili.calendar.remind.Reminders
 import com.zhili.calendar.widget.WidgetUpdater
@@ -92,6 +102,13 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
     var holidaySyncMsg by mutableStateOf(prefs.lastSyncMsg)
     var holidaySyncing by mutableStateOf(false)
     var holidayScrollBottom by mutableStateOf(false)
+    var updateInfo by mutableStateOf<UpdateInfo?>(null)
+    var updateChecking by mutableStateOf(false)
+    var updateError by mutableStateOf("")
+    var updateCheckedAt by mutableLongStateOf(prefs.lastUpdateCheckAt)
+    var updateDownloading by mutableStateOf(false)
+    var updateProgress by mutableFloatStateOf(0f)
+    var updateDialogOpen by mutableStateOf(false)
     var anniversaries by mutableStateOf(prefs.loadAnniversaries())
     var editingAnniv by mutableStateOf<Anniversary?>(null)
     var annivDialogOpen by mutableStateOf(false)
@@ -228,6 +245,67 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
     }
 }
 
+/** 把一次版本检查结果写入界面状态；发现新版本且需要弹窗时提示一次（同一版本只自动弹一次） */
+fun applyUpdateResult(state: AppState, res: UpdateManager.CheckResult, promptOnNew: Boolean) {
+    state.updateCheckedAt = res.checkedAtMs
+    if (res.ok) {
+        state.updateError = ""
+        val info = res.info
+        state.updateInfo = info
+        if (info != null && promptOnNew && state.prefs.lastPromptedUpdateVersion != info.version) {
+            state.prefs.lastPromptedUpdateVersion = info.version
+            state.updateDialogOpen = true
+        }
+    } else {
+        state.updateError = res.message
+    }
+}
+
+@Composable
+private fun UpdateAvailableDialog(state: AppState) {
+    val info = state.updateInfo ?: return
+    val c = LocalZh.current
+    val notes = Update.cleanNotes(info.notes)
+    AlertDialog(
+        onDismissRequest = { state.updateDialogOpen = false },
+        containerColor = c.bgMid,
+        titleContentColor = c.text,
+        textContentColor = c.text,
+        title = {
+            Text("发现新版本 v${info.version}", fontFamily = Serif, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = c.text)
+        },
+        text = {
+            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    "当前版本 ${BuildConfig.VERSION_NAME} → 新版本 ${info.version}",
+                    fontSize = 12.sp, color = c.accentB, fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (notes.isNotBlank()) notes else "该版本没有填写更新说明，可前往 GitHub 发布页查看详情。",
+                    fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp
+                )
+            }
+        },
+        confirmButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "稍后",
+                    fontSize = 13.sp,
+                    color = c.muted,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { state.updateDialogOpen = false }.padding(horizontal = 12.dp, vertical = 9.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                ZhButton("查看并更新") {
+                    state.updateDialogOpen = false
+                    state.tab = "mine"
+                    state.subPage = "update"
+                }
+            }
+        }
+    )
+}
+
 @Composable
 fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>? = null) {
     val ctx = LocalContext.current
@@ -250,6 +328,18 @@ fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>
         }
         state.refreshHolidaySync()
         if (res?.changed == true) state.reloadHolidayYears()
+    }
+    // 版本更新检测（非热更新）：启动时静默检查 GitHub Release（12 小时内成功检查过则跳过），
+    // 有新版本时弹窗提示，用户可查看版本特性并前往下载安装。
+    LaunchedEffect(Unit) {
+        val app = ctx.applicationContext
+        state.updateChecking = true
+        val res = withContext(Dispatchers.IO) {
+            try { UpdateManager.checkBlocking(app, BuildConfig.VERSION_NAME, force = false) }
+            catch (e: Exception) { UpdateManager.CheckResult(false, null, "检查失败：${e.message ?: "网络不可用"}", 0L) }
+        }
+        state.updateChecking = false
+        applyUpdateResult(state, res, promptOnNew = true)
     }
     LaunchedEffect(Unit) {
         while (true) {
@@ -325,6 +415,7 @@ fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>
                 if (state.sheet == "detail") DayDetailSheet(state, now)
                 if (state.sheet == "shichen") ShichenSheet(state, now)
                 if (state.annivDialogOpen) AnnivEditorDialog(state)
+                if (state.updateDialogOpen && state.updateInfo != null) UpdateAvailableDialog(state)
             }
         }
     }

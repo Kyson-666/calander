@@ -5,7 +5,7 @@
 界面视觉、交互设计与十二时辰表盘均为原创设计。
 
 - 包名：`com.zhili.calendar`
-- 版本：**1.3.1（versionCode 3）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
+- 版本：**1.4.0（versionCode 4）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
 - 技术栈：Kotlin 1.9.22 · Jetpack Compose（BOM 2024.02.02，Material3）· AGP 8.2.1 / Gradle 8.2.1 · JDK 17
 - 零广告：不集成任何广告 / 统计 / 推送 SDK，没有账号与内购；仅申请 `INTERNET` 权限用于自动获取公开的法定节假日数据，不上传任何个人数据
 
@@ -50,24 +50,33 @@
 - **桌面小组件适配增强**：三款小组件补充预览图与小米 / HyperOS 小部件版本标记（`miuiWidgetVersion`）
 - **一键添加到桌面**：新增「我的 → 桌面小组件」页面，可分别添加「今日」「月历」「时辰表盘」；「我的」首页的小组件卡片同样支持点按添加，并提供 HyperOS / MIUI 的系统入口指引（长按桌面空白处 → 小部件 → 全部 / 安卓小部件 → 知历）
 
+### V1.4（P4）版本更新检测
+
+- **GitHub Release 版本检测**：应用启动时静默检查 GitHub 最新 Release（距上次成功检查不足 12 小时则跳过；API 限流或不可用时回退到 `releases/latest` 页面跳转）；发现新版本且该版本尚未提示过时弹窗展示更新内容，同一版本只自动提示一次
+- **检查更新入口**：在「我的 → 检查更新」可随时手动检查，显示当前版本、上次检查时间、新版本号、版本特性、安装包大小与 GitHub 发布页链接
+- **下载并安装**：点击后通过 HTTPS 从 GitHub Release 下载 APK 到应用私有目录（显示进度，校验文件大小、可选 SHA-256 摘要与 APK 文件头），随后交由系统安装器安装；首次安装会跳转系统「安装未知应用」授权页，返回后再点一次即可调起安装器
+- **非热更新**：完整 APK 覆盖安装，不做静默热更新；更新不会清除设置、纪念日等本地数据
+
 ### 明确不做
 
 开屏 / 信息流广告、资讯 / 社区、账号云同步、会员内购、定位 / 通讯录权限；不收集、不上传个人数据。
 
 ## 权限与隐私
 
-APK 声明三项权限（可在 `aapt2 dump badging` 中核对）：
+APK 声明四项权限（可在 `aapt2 dump badging` 中核对）：
 
 | 权限 | 用途 |
 | --- | --- |
-| `INTERNET` | 仅用于通过 HTTPS 下载公开的法定节假日安排 JSON（节假日开放数据源），不访问其他网络地址，不上传任何数据 |
+| `INTERNET` | 仅用于通过 HTTPS 下载公开的法定节假日安排 JSON、检查 GitHub Release 版本更新与下载新版本 APK，不访问其他无关网络地址，不上传任何数据 |
+| `REQUEST_INSTALL_PACKAGES` | 仅在用户点击「下载并安装」新版本时调起系统安装器安装更新包，需用户在系统设置中手动允许「安装未知应用」 |
 | `POST_NOTIFICATIONS` | 仅「本地提醒」弹出通知，开启提醒开关时才动态申请（Android 13+） |
 | `RECEIVE_BOOT_COMPLETED` | 开机后重新安排已开启的本地提醒 |
 
 - 添加到日程：使用系统日历的 `ACTION_INSERT` 新建日程界面，不申请日历读写权限。
 - 导入 / 导出手动数据文件：系统文件选择器（SAF）只授予所选文件的读取权，不申请存储权限。
 - 分享日签 / 数据文件：`FileProvider` 临时授权；设置、纪念日、自动更新缓存与手动导入的数据只保存在本机应用私有目录。
-- 隐私说明：没有统计、广告、推送 SDK；不存在账号体系；除下载公开节假日 JSON 外不发起任何网络请求。
+- 应用内更新：新版本 APK 下载到应用私有目录 `files/updates/`，通过 `FileProvider` 临时授权给系统安装器；安装包校验失败不会调起安装。
+- 隐私说明：没有统计、广告、推送 SDK；不存在账号体系；除下载公开节假日 JSON、检查版本与下载新版本 APK 外不发起任何网络请求。
 
 ## 节假日自动更新机制
 
@@ -87,12 +96,14 @@ app/src/main/java/com/zhili/calendar/
 │   ├── Lunar.kt                 LunarEngine：DayInfo 黄历信息、24 节气（含交节时刻）、节气区间
 │   ├── Holidays.kt              2026 / 2027 放假安排、休班 marks、下一个假期、数据包 JSON 编解码
 │   ├── HolidaySync.kt           年度节假日 JSON（holiday-cn）解析校验与 HolidayYear 转换
+│   ├── Update.kt                版本号比较、GitHub Release JSON 解析、更新说明整理
 │   ├── Shichen.kt               十二时辰数据、indexOf、已过 / 剩余秒、倒计时格式化
 │   ├── Palette.kt               11 组色板、自动主题 9 节点插值
 │   └── Anniversaries.kt         农历 / 公历纪念日下一次日期（夹取与闰月回退）
 ├── data/
-│   ├── AppPrefs.kt              SharedPreferences：主题、显示开关、提醒、自动更新缓存与状态、手动数据、纪念日
-│   └── HolidayUpdater.kt        多源下载、合并、状态记录、JobScheduler 周期任务（HolidaySyncJobService）
+│   ├── AppPrefs.kt              SharedPreferences：主题、显示开关、提醒、自动更新缓存与状态、手动数据、纪念日、版本检查状态
+│   ├── HolidayUpdater.kt        多源下载、合并、状态记录、JobScheduler 周期任务（HolidaySyncJobService）
+│   └── UpdateManager.kt         GitHub Release 版本检查、APK 下载校验、安装未知应用授权与系统安装器调用
 ├── ui/                          Compose 界面
 │   ├── App.kt                   AppState、根布局、底部 Tab、Toast、字体缩放、启动时自动同步
 │   ├── Theme.kt                 Palette → ZhColors
@@ -109,7 +120,7 @@ app/src/main/java/com/zhili/calendar/
 └── remind/Reminders.kt          提醒计划、AlarmManager 调度、通知、开机重排；Chime.kt 提示音
 
 app/src/test/java/com/zhili/calendar/
-├── core/*Test.kt                56 个纯 JVM 测试（历法 / 时辰 / 节假日 / 节假日同步 / 色板 / 纪念日 / 日期网格）
+├── core/*Test.kt                66 个纯 JVM 测试（历法 / 时辰 / 节假日 / 节假日同步 / 版本更新 / 色板 / 纪念日 / 日期网格）
 └── AndroidLayerTest.kt          Robolectric 测试（偏好持久化、自动/手动数据合并优先级、提醒计划、日签与小组件渲染）
 app/src/test/resources/          holiday-cn 2026 / 2027 样例 JSON（用于校验转换结果与内置数据一致）
 app/src/main/res/drawable-nodpi/ 三款桌面小组件的预览图（widget_preview_*.png）
