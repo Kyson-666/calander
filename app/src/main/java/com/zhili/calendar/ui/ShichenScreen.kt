@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -143,7 +144,12 @@ fun ShichenDial(state: AppState, now: LocalDateTime, modifier: Modifier = Modifi
             drawCircle(c.hairline, 101f * k, Offset(cx, cy), style = Stroke(1f * k))
             for (j in 0 until 12) {
                 val sc = ShichenData.LIST[j]
-                val bp = pt(133.5f, j * 30f)
+                // 沿扇区中线旋转排布：上半圈径向朝外，下半圈翻转 180° 保证文字正向可读；
+                // 时辰大字与经络小字均居中于各自扇区的角平分线上，避免“心包经 / 三焦经”等横向溢出边框。
+                val theta = j * 30f
+                val flip = theta > 90f && theta <= 270f
+                val rot = if (flip) theta + 180f else theta
+                val radialSign = if (flip) 1f else -1f
                 val bStyle = TextStyle(
                     fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = (19f * k).toSp(),
                     color = when {
@@ -153,14 +159,17 @@ fun ShichenDial(state: AppState, now: LocalDateTime, modifier: Modifier = Modifi
                     }
                 )
                 val bl = textMeasurer.measure(sc.branch, bStyle)
-                drawText(bl, topLeft = Offset(bp.x - bl.size.width / 2f, bp.y - bl.size.height / 2f))
-                val mp = pt(114.5f, j * 30f)
                 val mStyle = TextStyle(
                     fontFamily = Sans, fontSize = (9.2f * k).toSp(),
                     color = if (j == curIdx) c.accent else c.muted
                 )
                 val ml = textMeasurer.measure(sc.meridian, mStyle)
-                drawText(ml, topLeft = Offset(mp.x - ml.size.width / 2f, mp.y - ml.size.height / 2f))
+                rotate(degrees = rot, pivot = Offset(cx, cy)) {
+                    val branchCenterY = cy + radialSign * 132f * k
+                    drawText(bl, topLeft = Offset(cx - bl.size.width / 2f, branchCenterY - bl.size.height / 2f))
+                    val meridianCenterY = cy + radialSign * 114.5f * k
+                    drawText(ml, topLeft = Offset(cx - ml.size.width / 2f, meridianCenterY - ml.size.height / 2f))
+                }
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

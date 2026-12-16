@@ -1,13 +1,13 @@
 # 知历（ZhiLi）
 
-安静、离线、无广告的安卓万年历日历：**万年历黄历 · 中国法定节假日与调休 · 十二时辰知识**。
+安静、无广告的安卓万年历日历：**万年历黄历 · 中国法定节假日与调休（自动更新） · 十二时辰知识**。
 
 界面视觉、交互设计与十二时辰表盘均为原创设计。
 
 - 包名：`com.zhili.calendar`
-- 版本：**1.2.0（versionCode 1）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
+- 版本：**1.3.0（versionCode 2）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
 - 技术栈：Kotlin 1.9.22 · Jetpack Compose（BOM 2024.02.02，Material3）· AGP 8.2.1 / Gradle 8.2.1 · JDK 17
-- 零广告、零联网：**不声明 `INTERNET` 权限**，不集成任何广告 / 统计 / 推送 SDK，没有账号与内购
+- 零广告：不集成任何广告 / 统计 / 推送 SDK，没有账号与内购；仅申请 `INTERNET` 权限用于自动获取公开的法定节假日数据，不上传任何个人数据
 
 ## 功能版本
 
@@ -17,11 +17,11 @@
 | --- | --- |
 | 日历页 | 月视图（6×7 网格，可切换周视图）、左右滑动切换、农历 / 节气 / 节日副标题、休 / 班角标、当前选中日摘要卡（农历、四柱干支、宜忌）、节气小卡、假日小卡、时辰条（当前时辰、进度条、下一时辰倒计时） |
 | 日期详情抽屉 | 宜忌、值神（黄道 / 黑道）、十二建星、冲煞、星宿、胎神占方、纳音、彭祖百忌、节气交节时刻（上一 / 下一节气）、距离天数、添加到系统日程、生成日签 |
-| 假日页 | 下一个法定假日倒计时、2026 / 2027 年切换、每个假期卡片（天数、起止、调休上班日、放假中状态）、24 节气时间轴（当前 / 下一）、数据来源脚注；点假期卡跳到日历 |
-| 时辰页 | 12 等分圆盘（当前时辰高亮 + 进度弧、可点击扇区）、表盘中心时间与当令经络、下一时辰倒计时、十二时辰列表、时辰知识卡抽屉（简介、三条养护提示、宜 / 忌） |
+| 假日页 | 下一个法定假日倒计时、年份切换（内置 2026 / 2027，自动更新后续年份）、每个假期卡片（天数、起止、调休上班日、放假中状态）、24 节气时间轴（当前 / 下一）、数据来源脚注；点假期卡跳到日历 |
+| 时辰页 | 12 等分圆盘（当前时辰高亮 + 进度弧、可点击扇区；时辰大字与经络小字沿扇区中线旋转排布，下半圈自动翻转保持正向可读）、表盘中心时间与当令经络、下一时辰倒计时、十二时辰列表、时辰知识卡抽屉（简介、三条养护提示、宜 / 忌） |
 | 外观 | 五套主题：自动 / 墨夜 / 青瓷 / 朱砂 / 素笺；「自动」按 9 个时刻节点在 8 组时段色板间做 smoothstep 插值（墨夜→破晓→晨曦→上午→正午→午后→黄昏→入夜→墨夜） |
 | 长辈模式 | 整体字号（sp）放大 1.2 倍 |
-| 离线数据包 | 2026、2027 年放假安排内置，全年份本地计算，无需联网 |
+| 离线历法 | 农历 / 节气 / 干支 / 黄历全年份本地计算，无需联网 |
 
 ### V1.1（P1）增强版
 
@@ -34,59 +34,80 @@
 ### V1.2（P2）完整版
 
 - **时辰表盘动态壁纸**：`WallpaperService` + `SurfaceHolder` 每秒重绘，圆盘高亮当前时辰与进度弧，下方显示日期、农历、干支、宜忌
-- **节假日数据包**：在「我的 → 节假日数据包」通过系统文件选择器（SAF）导入 JSON，可新增后续年份或覆盖内置年份；支持导出与移除；解析时校验 schema、年份范围、日期合法性、起止先后、调休日期
+- **手动数据包（备用）**：在「我的 → 节假日数据」通过系统文件选择器（SAF）导入 JSON，可新增后续年份或覆盖数据；支持导出与移除；解析时校验 schema、年份范围、日期合法性、起止先后、调休日期
 - **农历生日与纪念日**：支持公历 / 农历（含闰月）每年重复；农历三十在小月自动顺延到廿九、闰月不存在时退回平月同日、公历 2 月 29 日在平年按 2 月 28 日；列表显示倒数天数，可单独开关提醒
 - **时辰提示音**：跨入新时辰时轻响一声，**默认关闭**
 
+### V1.3（P3）自动更新版
+
+- **法定节假日自动更新**：应用启动时静默检查一次（距上次成功同步不足 12 小时自动跳过），后台通过 `JobScheduler` 周期任务（约每 12 小时、需联网）检查当前年与下一年安排；新一年安排发布后自动写入本地并刷新日历、假日页、本地提醒与桌面小组件，**无需用户手动导入**
+- **多源回退与离线兜底**：按顺序尝试 jsDelivr CDN、GitHub Raw、Fastly CDN 三个 HTTPS 源；网络不可用时继续使用内置 2026 / 2027 数据与上次成功同步的缓存
+- **数据来源**：开放节假日数据 [holiday-cn](https://github.com/NateScarlet/holiday-cn)（MIT，依据国务院办公厅公开通知整理），每年一个 JSON；只下载公开数据，不上传任何个人信息
+- **界面修正**：底部 Tab「时辰」「假日」图标按原型补齐；节假日页标题改为「国务院办公厅放假安排 · 自动更新」
+- **正式签名**：release 构建使用项目根目录的正式 keystore（本地 `keystore.properties` 配置，均不提交到 Git）
+
 ### 明确不做
 
-开屏 / 信息流广告、资讯 / 社区、账号云同步、会员内购、网络 / 定位 / 通讯录权限。
+开屏 / 信息流广告、资讯 / 社区、账号云同步、会员内购、定位 / 通讯录权限；不收集、不上传个人数据。
 
 ## 权限与隐私
 
-APK 仅声明两项普通权限（可在 `aapt2 dump badging` 中核对）：
+APK 声明三项权限（可在 `aapt2 dump badging` 中核对）：
 
 | 权限 | 用途 |
 | --- | --- |
+| `INTERNET` | 仅用于通过 HTTPS 下载公开的法定节假日安排 JSON（节假日开放数据源），不访问其他网络地址，不上传任何数据 |
 | `POST_NOTIFICATIONS` | 仅「本地提醒」弹出通知，开启提醒开关时才动态申请（Android 13+） |
 | `RECEIVE_BOOT_COMPLETED` | 开机后重新安排已开启的本地提醒 |
 
-- **没有 `INTERNET` 权限**：系统层面即无法联网。
 - 添加到日程：使用系统日历的 `ACTION_INSERT` 新建日程界面，不申请日历读写权限。
-- 导入 / 导出数据包：系统文件选择器（SAF）只授予所选文件的读取权，不申请存储权限。
-- 分享日签 / 数据包：`FileProvider` 临时授权；设置、纪念日、导入的数据包只保存在本机应用私有目录。
+- 导入 / 导出手动数据文件：系统文件选择器（SAF）只授予所选文件的读取权，不申请存储权限。
+- 分享日签 / 数据文件：`FileProvider` 临时授权；设置、纪念日、自动更新缓存与手动导入的数据只保存在本机应用私有目录。
+- 隐私说明：没有统计、广告、推送 SDK；不存在账号体系；除下载公开节假日 JSON 外不发起任何网络请求。
+
+## 节假日自动更新机制
+
+1. **触发**：App 启动时在 IO 线程静默检查（12 小时内已成功同步则跳过）；`MainActivity` 注册 `HolidaySyncJobService` 周期任务，约每 12 小时在联网时后台检查；「我的 → 节假日数据」页面可查看状态或手动点一次「立即检查更新」（正常使用无需点击）。
+2. **拉取**：按序请求 `https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/{year}.json`、`https://raw.githubusercontent.com/NateScarlet/holiday-cn/master/{year}.json`、`https://fastly.jsdelivr.net/gh/NateScarlet/holiday-cn@master/{year}.json`，单次超时 7s / 8s，响应上限 512KB；下一年尚未发布（HTTP 404）视为正常，不报错。
+3. **校验与转换**：`core/HolidaySync.kt` 校验年份、日期合法性、日期归属年份与 `isOffDay` 字段，把连续放假日合并为假期区间，并归集调休上班日；格式非法则丢弃该源。
+4. **合并优先级**：内置 2026 / 2027 → 自动更新缓存 → 手动导入数据（后者覆盖前者）；与内置完全一致的年份沿用内置的完整文号信息。
+5. **生效**：有效数据发生变化时立即重排本地提醒、刷新桌面小组件并更新界面状态；网络失败时保留原有数据，不弹打扰提示。
 
 ## 工程结构
 
 ```
 app/src/main/java/com/zhili/calendar/
-├── MainActivity.kt              单 Activity（edge-to-edge），接收小组件 / 通知的 tab 参数
+├── MainActivity.kt              单 Activity（edge-to-edge），接收小组件 / 通知的 tab 参数，注册后台更新任务
 ├── core/                        纯 Kotlin 领域层（可独立做 JVM 单测）
 │   ├── Dates.kt                 日期键、周几、月 / 周网格（周一或周日开头）
 │   ├── Lunar.kt                 LunarEngine：DayInfo 黄历信息、24 节气（含交节时刻）、节气区间
 │   ├── Holidays.kt              2026 / 2027 放假安排、休班 marks、下一个假期、数据包 JSON 编解码
+│   ├── HolidaySync.kt           年度节假日 JSON（holiday-cn）解析校验与 HolidayYear 转换
 │   ├── Shichen.kt               十二时辰数据、indexOf、已过 / 剩余秒、倒计时格式化
 │   ├── Palette.kt               11 组色板、自动主题 9 节点插值
 │   └── Anniversaries.kt         农历 / 公历纪念日下一次日期（夹取与闰月回退）
-├── data/AppPrefs.kt             SharedPreferences：主题、长辈模式、周起始、显示开关、提醒、数据包、纪念日
+├── data/
+│   ├── AppPrefs.kt              SharedPreferences：主题、显示开关、提醒、自动更新缓存与状态、手动数据、纪念日
+│   └── HolidayUpdater.kt        多源下载、合并、状态记录、JobScheduler 周期任务（HolidaySyncJobService）
 ├── ui/                          Compose 界面
-│   ├── App.kt                   AppState、根布局、底部 Tab、Toast、字体缩放
+│   ├── App.kt                   AppState、根布局、底部 Tab、Toast、字体缩放、启动时自动同步
 │   ├── Theme.kt                 Palette → ZhColors
-│   ├── Widgets.kt               卡片、胶囊、开关、分段控件、设置行、Tab 图标（Canvas 自绘）
+│   ├── Widgets.kt               卡片、胶囊、开关、分段控件、设置行、Tab 图标（Canvas 自绘，与原型 SVG 对齐）
 │   ├── CalendarScreen.kt        日历页（月 / 周视图、时辰条、摘要卡、小卡）
 │   ├── DayDetail.kt             日期详情抽屉 + 添加到系统日程
-│   ├── ShichenScreen.kt         时辰圆盘（Canvas + TextMeasurer）、列表、知识卡抽屉
+│   ├── ShichenScreen.kt         时辰圆盘（Canvas + TextMeasurer，时辰与经络文字沿扇区旋转排布）、列表、知识卡抽屉
 │   ├── HolidayScreen.kt         假日页
-│   └── MineScreen.kt            我的页、纪念日子页 / 编辑器、数据包页、隐私页、关于页
-├── gfx/Gfx.kt                   android.graphics 公共绘制（文字 / 圆角 / 胶囊 / 圆盘）
+│   └── MineScreen.kt            我的页、纪念日子页 / 编辑器、节假日数据页（自动更新状态 + 手动备用）、隐私页、关于页
+├── gfx/Gfx.kt                   android.graphics 公共绘制（文字 / 圆角 / 胶囊 / 圆盘，表盘标签同样旋转排布）
 ├── widget/                      三款 AppWidget（BaseWidgetProvider + WidgetUpdater）与 WidgetRenderer
 ├── wallpaper/ShichenWallpaperService.kt   时辰表盘动态壁纸
 ├── share/PosterRenderer.kt      日签长图渲染与系统分享
 └── remind/Reminders.kt          提醒计划、AlarmManager 调度、通知、开机重排；Chime.kt 提示音
 
 app/src/test/java/com/zhili/calendar/
-├── core/*Test.kt                49 个纯 JVM 测试（历法 / 时辰 / 节假日 / 色板 / 纪念日 / 日期网格）
-└── AndroidLayerTest.kt          Robolectric 测试（偏好持久化、数据包导入、提醒计划、日签与小组件渲染）
+├── core/*Test.kt                56 个纯 JVM 测试（历法 / 时辰 / 节假日 / 节假日同步 / 色板 / 纪念日 / 日期网格）
+└── AndroidLayerTest.kt          Robolectric 测试（偏好持久化、自动/手动数据合并优先级、提醒计划、日签与小组件渲染）
+app/src/test/resources/          holiday-cn 2026 / 2027 样例 JSON（用于校验转换结果与内置数据一致）
 ```
 
 ## 构建与测试
@@ -106,7 +127,10 @@ app/src/test/java/com/zhili/calendar/
 
 ### 签名说明
 
-`release` 构建类型当前复用 debug 签名（`signingConfig = signingConfigs.getByName("debug")`），以便直接安装体验；**正式发布请替换为你自己的 keystore**，不要使用本仓库的 debug 签名对外分发。
+`release` 构建从项目根目录的 `keystore.properties` 读取签名配置，使用 `zhili-release.jks`（alias `zhili`）进行正式签名；`keystore.properties` 与 `*.jks` 均已在 `.gitignore` 中忽略，**不会提交到仓库**。若缺少 `keystore.properties`，本地构建会退回 debug 签名。
+
+- 正式签名与之前的 debug 签名不兼容：已安装 1.2.0（debug 签名）的设备需先卸载旧版再安装 1.3.0。
+- 请妥善备份 `zhili-release.jks` 与 `keystore.properties`，后续升级必须使用同一把密钥。
 
 ## 历法口径
 
@@ -119,7 +143,7 @@ app/src/test/java/com/zhili/calendar/
 
 ## 数据来源与免责声明
 
-- 放假安排：2026 年《国务院办公厅关于 2026 年部分节假日安排的通知》（国办发明电〔2025〕7 号，2025-11-04 发布）；2027 年（国办发明电〔2026〕10 号，2026-11-05 发布）。后续年份以国务院办公厅正式通知为准，通过数据包导入。
+- 放假安排：2026 年《国务院办公厅关于 2026 年部分节假日安排的通知》（国办发明电〔2025〕7 号，2025-11-04 发布）；2027 年（国办发明电〔2026〕10 号，2026-11-05 发布）；后续年份由应用自动从 [holiday-cn](https://github.com/NateScarlet/holiday-cn)（MIT，依据国务院办公厅公开通知整理）获取，以国务院办公厅正式通知为准。
 - 黄历宜忌、值神、胎神、彭祖百忌等属传统民俗文化展示，仅供参考。
 - 十二时辰经络与养生提示属传统中医养生文化展示，**不构成医疗建议**。
 
@@ -129,3 +153,4 @@ app/src/test/java/com/zhili/calendar/
 - 「自动」主题跟随本机时钟，每分钟重算一次配色，跨过时段节点时颜色渐变过渡。
 - 本地提醒使用非精确闹钟（`setAndAllowWhileIdle`），在系统省电策略下可能有数分钟延迟。
 - 动态壁纸仅在可见时每秒重绘，息屏 / 被遮挡时停止。
+- 节假日自动更新依赖开放数据源的可达性：部分网络环境下 jsDelivr 或 GitHub Raw 可能不可达，应用会自动切换镜像；全部不可达时继续使用本地数据，待网络恢复后自动重试。自动更新仅在联网且系统调度允许时执行，个别定制系统可能延迟后台任务，但打开应用时会立即补检。

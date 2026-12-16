@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,10 +53,13 @@ import com.zhili.calendar.core.HolidayYear
 import com.zhili.calendar.core.Palettes
 import com.zhili.calendar.core.ShichenData
 import com.zhili.calendar.data.AppPrefs
+import com.zhili.calendar.data.HolidayUpdater
 import com.zhili.calendar.remind.Chime
 import com.zhili.calendar.remind.Reminders
 import com.zhili.calendar.widget.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -83,6 +87,10 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
     var soundOn by mutableStateOf(prefs.soundOn)
     var holidayYears by mutableStateOf<Map<Int, HolidayYear>>(prefs.holidayYears())
     var holidayYear by mutableIntStateOf(today().year)
+    var holidaySyncAt by mutableLongStateOf(prefs.lastSyncAt)
+    var holidaySyncStatus by mutableStateOf(prefs.lastSyncStatus)
+    var holidaySyncMsg by mutableStateOf(prefs.lastSyncMsg)
+    var holidaySyncing by mutableStateOf(false)
     var holidayScrollBottom by mutableStateOf(false)
     var anniversaries by mutableStateOf(prefs.loadAnniversaries())
     var editingAnniv by mutableStateOf<Anniversary?>(null)
@@ -200,8 +208,15 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
         if (remindersOn) Reminders.reschedule(ctx)
     }
 
+    fun refreshHolidaySync() {
+        holidaySyncAt = prefs.lastSyncAt
+        holidaySyncStatus = prefs.lastSyncStatus
+        holidaySyncMsg = prefs.lastSyncMsg
+    }
+
     fun reloadHolidayYears() {
         holidayYears = prefs.holidayYears()
+        refreshHolidaySync()
         if (holidayYear !in holidayYears.keys) holidayYear = holidayYears.keys.lastOrNull() ?: today().year
         if (remindersOn) Reminders.reschedule(ctx)
         WidgetUpdater.updateAll(ctx)
@@ -227,6 +242,15 @@ fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>
         }
     }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
+    // 节假日自动更新：启动时静默检查一次（距上次成功同步不足 12 小时则跳过）
+    LaunchedEffect(Unit) {
+        val res = withContext(Dispatchers.IO) {
+            try { HolidayUpdater.syncBlocking(ctx.applicationContext, force = false) }
+            catch (e: Exception) { null }
+        }
+        state.refreshHolidaySync()
+        if (res?.changed == true) state.reloadHolidayYears()
+    }
     LaunchedEffect(Unit) {
         while (true) {
             now = LocalDateTime.now()

@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+// 正式签名配置从项目根目录的 keystore.properties 读取（该文件与 keystore 均不提交到 Git）
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -11,15 +19,26 @@ android {
         applicationId = "com.zhili.calendar"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.2.0"
+        versionCode = 2
+        versionName = "1.3.0"
+    }
+
+    signingConfigs {
+        if (keystoreProps.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // 个人项目直接使用 debug 签名，保证 release 包可直接安装；正式上架请替换为你自己的 keystore
-            signingConfig = signingConfigs.getByName("debug")
+            // 优先使用项目根目录的正式 keystore；未配置时退回 debug 签名仅便于本地构建
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

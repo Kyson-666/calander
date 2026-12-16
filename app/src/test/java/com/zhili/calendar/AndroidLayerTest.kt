@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import com.zhili.calendar.core.Anniversary
+import com.zhili.calendar.core.HolidayItem
+import com.zhili.calendar.core.HolidayPack
+import com.zhili.calendar.core.HolidayYear
 import com.zhili.calendar.core.Holidays
 import com.zhili.calendar.core.LunarEngine
 import com.zhili.calendar.data.AppPrefs
@@ -278,5 +281,41 @@ class AndroidLayerTest {
         val tiny = WidgetRenderer.renderDial(ctx, prefs, 40, 40, 1f)
         assertEquals(60, tiny.width)
         tiny.recycle()
+    }
+
+    @Test
+    fun autoPack_mergesWithBuiltinAndManualPackTakesPrecedence() {
+        // 默认只有内置 2026 / 2027
+        assertEquals(listOf(2026, 2027), prefs.holidayYears().keys.toList())
+        // 自动更新写入 2028 年数据，无需用户导入即可生效
+        val autoYear = HolidayYear(
+            2028, "国务院办公厅放假安排", "",
+            listOf(HolidayItem("元旦", "2028-01-01", "2028-01-03", 3, emptyList()))
+        )
+        prefs.autoPackJson = Holidays.packToJson(HolidayPack("自动同步", mapOf(2028 to autoYear)))
+        assertEquals(listOf(2026, 2027, 2028), prefs.holidayYears().keys.toList())
+        assertEquals(autoYear, prefs.holidayYears()[2028])
+        assertEquals(2028, Holidays.next("2027-12-20", prefs.holidayYears().values)!!.holiday.year)
+        assertEquals("2028-01-01", Holidays.next("2027-12-20", prefs.holidayYears().values)!!.item.start)
+        assertTrue(prefs.packVersion().contains("自动 2028"))
+
+        // 手动手数据包同年份覆盖自动更新数据
+        val manualYear = HolidayYear(
+            2028, "手动覆盖", "2027-12-01",
+            listOf(HolidayItem("元旦", "2028-01-02", "2028-01-04", 3, emptyList()))
+        )
+        prefs.saveCustomPack(Holidays.packToJson(HolidayPack("手动v1", mapOf(2028 to manualYear))))
+        assertEquals("2028-01-02", prefs.holidayYears()[2028]!!.items[0].start)
+
+        // 清除手动数据包后回落到自动更新数据；清除自动数据后回到内置
+        prefs.clearCustomPack()
+        assertEquals("2028-01-01", prefs.holidayYears()[2028]!!.items[0].start)
+        prefs.clearAutoPack()
+        assertEquals(listOf(2026, 2027), prefs.holidayYears().keys.toList())
+
+        // 损坏的自动数据包被忽略
+        prefs.autoPackJson = "garbage"
+        assertNull(prefs.autoPack())
+        assertEquals(listOf(2026, 2027), prefs.holidayYears().keys.toList())
     }
 }

@@ -77,7 +77,7 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("节假日", fontFamily = Serif, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = c.text)
             Spacer(Modifier.width(8.dp))
-            Text("国务院办公厅放假安排 · 本地数据包", fontSize = 11.sp, color = c.text2, modifier = Modifier.padding(bottom = 3.dp))
+            Text("国务院办公厅放假安排 · 自动更新", fontSize = 11.sp, color = c.text2, modifier = Modifier.padding(bottom = 3.dp))
         }
         Spacer(Modifier.height(10.dp))
 
@@ -127,7 +127,7 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${hy.year} 年放假安排", fontSize = 13.sp, color = c.text, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
-                Text("${hy.doc} · ${hy.pub} 发布", fontSize = 10.sp, color = c.muted, textAlign = TextAlign.End)
+                Text(if (hy.pub.isNotBlank()) "${hy.doc} · ${hy.pub} 发布" else hy.doc, fontSize = 10.sp, color = c.muted, textAlign = TextAlign.End)
             }
             Spacer(Modifier.height(8.dp))
             hy.items.forEach { item ->
@@ -211,7 +211,7 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
 
         Spacer(Modifier.height(14.dp))
         Text(
-            "数据来源：内置 2026 年（国办发明电〔2025〕7 号）、2027 年（国办发明电〔2026〕10 号）放假安排；节气时刻为北京时间（UTC+8）本地计算。可在「我的 → 节假日数据包」导入后续年份。",
+            "数据来源：内置 2026、2027 年放假安排；新一年安排发布后由应用自动联网更新（依据国务院办公厅公开通知整理）。节气时刻为北京时间（UTC+8）本地计算。",
             fontSize = 10.5.sp, color = c.muted, lineHeight = 16.sp
         )
         Spacer(Modifier.height(14.dp))

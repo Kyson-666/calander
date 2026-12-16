@@ -161,18 +161,23 @@ object Gfx {
             val pb = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 19f * u; typeface = serif(true) }
             val pm = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 9.5f * u; typeface = sans(false) }
             for (j in 0 until 12) {
-                val rad = Math.toRadians(j * 30.0 - 90.0)
                 val sc = ShichenData.LIST[j]
-                val bx = cx + (133.5f * u * cos(rad)).toFloat()
-                val by = cy + (133.5f * u * sin(rad)).toFloat()
+                // 与 App 内表盘一致：沿扇区中线旋转，下半圈翻转 180° 保持文字正向
+                val theta = j * 30f
+                val flip = theta > 90f && theta <= 270f
+                val rot = if (flip) theta + 180f else theta
+                val radialSign = if (flip) 1f else -1f
+                canvas.save()
+                canvas.rotate(rot, cx, cy)
                 pb.color = if (j == curIdx) accent else (if (j == selIdx) color(palette.accentB) else color(palette.text, 235))
-                canvas.drawText(sc.branch, bx, centerBaseY(pb, by), pb)
+                val by = cy + radialSign * 132f * u
+                canvas.drawText(sc.branch, cx, centerBaseY(pb, by), pb)
                 if (u >= 0.45f) {
-                    val mx = cx + (114.5f * u * cos(rad)).toFloat()
-                    val my = cy + (114.5f * u * sin(rad)).toFloat()
                     pm.color = if (j == curIdx) accent else mute
-                    canvas.drawText(sc.meridian, mx, centerBaseY(pm, my), pm)
+                    val my = cy + radialSign * 114.5f * u
+                    canvas.drawText(sc.meridian, cx, centerBaseY(pm, my), pm)
                 }
+                canvas.restore()
             }
         }
     }

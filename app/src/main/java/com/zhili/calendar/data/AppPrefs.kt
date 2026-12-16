@@ -9,7 +9,7 @@ import com.zhili.calendar.core.Holidays
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 全部偏好设置（SharedPreferences），不联网、不上传。 */
+/** 全部偏好设置（SharedPreferences）：仅保存在本机，不上传服务器。 */
 class AppPrefs(context: Context) {
     private val app: Context = context.applicationContext
     private val sp: SharedPreferences = app.getSharedPreferences("zhili_prefs", Context.MODE_PRIVATE)
@@ -72,35 +72,70 @@ class AppPrefs(context: Context) {
         get() = sp.getString("custom_pack", "") ?: ""
         set(v) { sp.edit().putString("custom_pack", v).apply() }
 
+    // ---------- 节假日自动更新状态 ----------
+
+    /** 自动更新下载并合并后的年度数据包 */
+    var autoPackJson: String
+        get() = sp.getString("auto_pack", "") ?: ""
+        set(v) { sp.edit().putString("auto_pack", v).apply() }
+
+    /** 上次成功同步的时间戳（毫秒），0 表示尚未同步 */
+    var lastSyncAt: Long
+        get() = sp.getLong("last_sync_at", 0L)
+        set(v) { sp.edit().putLong("last_sync_at", v).apply() }
+
+    /** 上次同步结果：ok / fail / 空 */
+    var lastSyncStatus: String
+        get() = sp.getString("last_sync_status", "") ?: ""
+        set(v) { sp.edit().putString("last_sync_status", v).apply() }
+
+    /** 上次同步的结果说明（用于界面展示） */
+    var lastSyncMsg: String
+        get() = sp.getString("last_sync_msg", "") ?: ""
+        set(v) { sp.edit().putString("last_sync_msg", v).apply() }
+
     var anniversariesJson: String
         get() = sp.getString("anniversaries", "") ?: ""
         set(v) { sp.edit().putString("anniversaries", v).apply() }
 
     // ---------- 节假日数据包 ----------
 
-    /** 已导入的自定义数据包；无或损坏时返回 null */
+    /** 已导入的手动数据包；无或损坏时返回 null */
     fun customPack(): HolidayPack? {
         val raw = customPackJson
         if (raw.isBlank()) return null
         return try { Holidays.parsePack(raw) } catch (e: Exception) { null }
     }
 
-    /** 生效的节假日数据：内置 2026 / 2027 + 自定义数据包（同年份覆盖内置） */
+    /** 自动更新写入的数据包；无或损坏时返回 null */
+    fun autoPack(): HolidayPack? {
+        val raw = autoPackJson
+        if (raw.isBlank()) return null
+        return try { Holidays.parsePack(raw) } catch (e: Exception) { null }
+    }
+
+    /** 生效的节假日数据：内置 2026 / 2027 → 自动更新 → 手动数据包（后者覆盖前者） */
     fun holidayYears(): Map<Int, HolidayYear> {
         val out = java.util.TreeMap<Int, HolidayYear>()
         out.putAll(Holidays.BUILTIN)
+        autoPack()?.let { out.putAll(it.years) }
         customPack()?.let { out.putAll(it.years) }
         return out
     }
 
     fun packVersion(): String {
-        val c = customPack()
-        return if (c != null) "${Holidays.BUILTIN_VERSION} + ${c.version}" else Holidays.BUILTIN_VERSION
+        val parts = ArrayList<String>()
+        parts.add(Holidays.BUILTIN_VERSION)
+        autoPack()?.let { parts.add("自动 ${it.years.keys.sorted().joinToString("、")}") }
+        customPack()?.let { parts.add(it.version) }
+        return parts.joinToString(" + ")
     }
 
     fun saveCustomPack(json: String) { customPackJson = json }
 
     fun clearCustomPack() { customPackJson = "" }
+
+    fun clearAutoPack() { autoPackJson = "" }
 
     // ---------- 农历生日与纪念日 ----------
 

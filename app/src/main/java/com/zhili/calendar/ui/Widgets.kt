@@ -166,43 +166,50 @@ fun ZhButton(
     }
 }
 
-/** 底部 Tab 图标（Canvas 自绘，避免引入图标库） */
+/** 底部 Tab 图标（Canvas 自绘，形状与原型 SVG 保持一致，避免引入图标库） */
 @Composable
 fun TabIcon(type: String, color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         val u = size.width / 24f
-        val sw = 1.7f * u
+        val sw = 1.6f * u
         val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (type) {
             "calendar" -> {
+                // <rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>
                 drawRoundRect(color, topLeft = Offset(3.5f * u, 5f * u), size = Size(17f * u, 15.5f * u), cornerRadius = CornerRadius(3f * u), style = stroke)
-                drawLine(color, Offset(3.5f * u, 9.5f * u), Offset(20.5f * u, 9.5f * u), sw)
-                drawLine(color, Offset(8f * u, 3f * u), Offset(8f * u, 6.5f * u), sw, StrokeCap.Round)
-                drawLine(color, Offset(16f * u, 3f * u), Offset(16f * u, 6.5f * u), sw, StrokeCap.Round)
-                drawCircle(color, radius = 1.5f * u, center = Offset(12f * u, 15f * u))
+                drawLine(color, Offset(3.5f * u, 10f * u), Offset(20.5f * u, 10f * u), sw, StrokeCap.Round)
+                drawLine(color, Offset(8f * u, 3f * u), Offset(8f * u, 7f * u), sw, StrokeCap.Round)
+                drawLine(color, Offset(16f * u, 3f * u), Offset(16f * u, 7f * u), sw, StrokeCap.Round)
             }
-            "dial" -> {
+            "shichen", "dial" -> {
+                // <circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2"/>
                 drawCircle(color, radius = 8.5f * u, center = Offset(12f * u, 12f * u), style = stroke)
-                drawCircle(color, radius = 2.6f * u, center = Offset(12f * u, 12f * u))
-                drawLine(color, Offset(12f * u, 3f * u), Offset(12f * u, 5.6f * u), sw, StrokeCap.Round)
+                drawCircle(color, radius = 2.2f * u, center = Offset(12f * u, 12f * u), style = stroke)
+                drawLine(color, Offset(12f * u, 3.5f * u), Offset(12f * u, 5.5f * u), sw, StrokeCap.Round)
+                drawLine(color, Offset(12f * u, 18.5f * u), Offset(12f * u, 20.5f * u), sw, StrokeCap.Round)
+                drawLine(color, Offset(3.5f * u, 12f * u), Offset(5.5f * u, 12f * u), sw, StrokeCap.Round)
+                drawLine(color, Offset(18.5f * u, 12f * u), Offset(20.5f * u, 12f * u), sw, StrokeCap.Round)
             }
-            "flag" -> {
-                drawLine(color, Offset(6f * u, 3f * u), Offset(6f * u, 21f * u), sw, StrokeCap.Round)
+            "holiday", "flag" -> {
+                // <path d="M6 21V4"/><path d="M6 5h11.5l-2.3 3.6 2.3 3.6H6"/>
+                drawLine(color, Offset(6f * u, 21f * u), Offset(6f * u, 4f * u), sw, StrokeCap.Round)
                 val path = Path().apply {
-                    moveTo(6f * u, 4.5f * u)
-                    lineTo(19f * u, 4.5f * u)
-                    lineTo(16f * u, 8.5f * u)
-                    lineTo(19f * u, 12.5f * u)
-                    lineTo(6f * u, 12.5f * u)
-                    close()
+                    moveTo(6f * u, 5f * u)
+                    lineTo(17.5f * u, 5f * u)
+                    lineTo(15.2f * u, 8.6f * u)
+                    lineTo(17.5f * u, 12.2f * u)
+                    lineTo(6f * u, 12.2f * u)
                 }
                 drawPath(path, color, style = stroke)
             }
             "mine" -> {
-                for (y in listOf(6f, 12f, 18f)) drawLine(color, Offset(3.5f * u, y * u), Offset(20.5f * u, y * u), sw, StrokeCap.Round)
-                drawCircle(color, radius = 2.2f * u, center = Offset(9f * u, 6f * u))
-                drawCircle(color, radius = 2.2f * u, center = Offset(15f * u, 12f * u))
-                drawCircle(color, radius = 2.2f * u, center = Offset(8f * u, 18f * u))
+                // <path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>
+                drawLine(color, Offset(4f * u, 7f * u), Offset(14f * u, 7f * u), sw, StrokeCap.Round)
+                drawLine(color, Offset(18f * u, 7f * u), Offset(20f * u, 7f * u), sw, StrokeCap.Round)
+                drawCircle(color, radius = 2f * u, center = Offset(16f * u, 7f * u), style = stroke)
+                drawLine(color, Offset(4f * u, 17f * u), Offset(6f * u, 17f * u), sw, StrokeCap.Round)
+                drawLine(color, Offset(10f * u, 17f * u), Offset(20f * u, 17f * u), sw, StrokeCap.Round)
+                drawCircle(color, radius = 2f * u, center = Offset(8f * u, 17f * u), style = stroke)
             }
         }
     }

@@ -53,6 +53,7 @@ import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.HolidayPack
 import com.zhili.calendar.core.Holidays
 import com.zhili.calendar.core.Palettes
+import com.zhili.calendar.data.HolidayUpdater
 import com.zhili.calendar.remind.Reminders
 import com.zhili.calendar.share.PosterRenderer
 import com.zhili.calendar.wallpaper.ShichenWallpaperService
@@ -60,7 +61,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 private fun themeOrbBrush(id: String): Brush {
@@ -167,7 +171,7 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
 
         SectionLabel("提醒与纪念日")
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-            SettingRow("本地提醒", "调休上班、节气、纪念日到点本地通知，不联网") {
+            SettingRow("本地提醒", "调休上班、节气、纪念日到点本地通知") {
                 ZhSwitch(state.remindersOn) { v ->
                     if (v) {
                         if (Reminders.canNotify(ctx)) {
@@ -221,7 +225,7 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
 
         SectionLabel("更多")
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-            MoreRow("节假日数据包", "内置 2026 / 2027 · 当前版本 ${state.prefs.packVersion()}") { state.subPage = "datapack" }
+            MoreRow("节假日数据", "自动更新 · ${holidayYearsLabel(state.holidayYears.keys)}") { state.subPage = "datapack" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
             MoreRow("时辰表盘动态壁纸", "十二时辰圆盘随真实时间转动") {
                 try {
@@ -239,11 +243,20 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-            MoreRow("隐私与权限", "零网络权限 · 不联网 · 无广告") { state.subPage = "privacy" }
+            MoreRow("隐私与权限", "无广告 · 仅联网更新节假日 · 不上传数据") { state.subPage = "privacy" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-            MoreRow("关于知历", "版本 1.2.0") { state.subPage = "about" }
+            MoreRow("关于知历", "版本 1.3.0") { state.subPage = "about" }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+private fun holidayYearsLabel(keys: Collection<Int>): String {
+    val ys = keys.sorted()
+    return when {
+        ys.isEmpty() -> "暂无数据"
+        ys.size == 1 -> "${ys[0]} 年"
+        else -> "${ys.first()}–${ys.last()} 年（${ys.size} 年）"
     }
 }
 
@@ -277,7 +290,7 @@ fun SubPageHost(state: AppState, now: LocalDateTime) {
     val c = LocalZh.current
     val title = when (state.subPage) {
         "anniversary" -> "农历生日与纪念日"
-        "datapack" -> "节假日数据包"
+        "datapack" -> "节假日数据"
         "privacy" -> "隐私与权限"
         "about" -> "关于知历"
         else -> ""
@@ -504,40 +517,102 @@ private fun DataPackPage(state: AppState) {
     }
 
     val custom = remember(state.holidayYears) { state.prefs.customPack() }
+    val auto = remember(state.holidayYears) { state.prefs.autoPack() }
     val years = state.holidayYears.keys.sorted()
+    val nowYear = LocalDateTime.now().year
+    val syncFmt = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm") }
+    val lastSyncText = if (state.holidaySyncAt > 0) {
+        LocalDateTime.ofInstant(Instant.ofEpochMilli(state.holidaySyncAt), ZoneId.systemDefault()).format(syncFmt)
+    } else "尚未完成首次更新"
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(4.dp))
+        ZhCard(Modifier.fillMaxWidth(), padding = 14.dp, borderColor = c.accentLine) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("节假日自动更新", fontSize = 11.sp, color = c.muted)
+                    Spacer(Modifier.height(3.dp))
+                    Text("已开启 · 自动同步", fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                }
+                Pill("自动", c.accent, filled = true, fontSize = 9.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "应用启动时以及后台每 12 小时自动检查 ${nowYear}、${nowYear + 1} 年的放假安排；新一年安排发布后会自动写入本地，并刷新日历、假日页、提醒与小组件，不需要手动操作。",
+                fontSize = 11.5.sp, color = c.text2, lineHeight = 18.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text("上次成功更新：$lastSyncText", fontSize = 11.sp, color = c.muted)
+            if (state.holidaySyncing) {
+                Text("正在检查更新…", fontSize = 11.5.sp, color = c.accentB, modifier = Modifier.padding(top = 2.dp))
+            } else if (state.holidaySyncMsg.isNotBlank()) {
+                Text(
+                    "状态：${state.holidaySyncMsg}",
+                    fontSize = 11.5.sp,
+                    color = if (state.holidaySyncStatus == "fail") c.workday else c.accentB,
+                    modifier = Modifier.padding(top = 2.dp), lineHeight = 17.sp
+                )
+            }
+            if (auto != null) {
+                Text("自动更新数据：${auto.years.keys.sorted().joinToString("、")} 年", fontSize = 11.sp, color = c.text2, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        ZhButton(if (state.holidaySyncing) "正在检查更新…" else "立即检查更新", Modifier.fillMaxWidth()) {
+            if (!state.holidaySyncing) {
+                state.holidaySyncing = true
+                scope.launch {
+                    val res = withContext(Dispatchers.IO) {
+                        try {
+                            HolidayUpdater.syncBlocking(ctx.applicationContext, force = true)
+                        } catch (e: Exception) {
+                            HolidayUpdater.SyncResult(false, false, "更新失败：${e.message ?: "未知错误"}", emptyList(), emptyList())
+                        }
+                    }
+                    state.holidaySyncing = false
+                    if (res.changed) state.reloadHolidayYears() else state.refreshHolidaySync()
+                    state.say(res.message)
+                }
+            }
+        }
+        Text("通常无需点击：应用会在启动时与后台自动完成检查。", fontSize = 10.5.sp, color = c.muted, modifier = Modifier.padding(start = 4.dp, top = 6.dp), lineHeight = 16.sp)
+
+        Spacer(Modifier.height(14.dp))
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
             Text("当前生效数据", fontSize = 11.sp, color = c.muted)
             Spacer(Modifier.height(4.dp))
-            Text("内置数据版本 ${Holidays.BUILTIN_VERSION}", fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            Spacer(Modifier.height(4.dp))
             years.forEach { y ->
                 val hy = state.holidayYears[y] ?: return@forEach
-                Text("$y 年 · ${hy.items.size} 个假期 · ${hy.doc}（${hy.pub} 发布）", fontSize = 11.5.sp, color = c.text2, modifier = Modifier.padding(top = 2.dp), lineHeight = 17.sp)
+                val src = when {
+                    custom?.years?.containsKey(y) == true -> "手动"
+                    auto?.years?.containsKey(y) == true -> "自动更新"
+                    else -> "内置"
+                }
+                val meta = if (hy.pub.isNotBlank()) "${hy.doc} · ${hy.pub} 发布" else hy.doc
+                Text("$y 年 · ${hy.items.size} 个假期 · $src（$meta）", fontSize = 11.5.sp, color = c.text2, modifier = Modifier.padding(top = 2.dp), lineHeight = 17.sp)
             }
-            Spacer(Modifier.height(8.dp))
             if (custom != null) {
-                Text("已导入自定义数据包：版本 ${custom.version}，覆盖年份 ${custom.years.keys.sorted().joinToString("、")}（同一年份会覆盖内置数据）", fontSize = 11.5.sp, color = c.accentB, lineHeight = 17.sp)
-            } else {
-                Text("尚未导入自定义数据包", fontSize = 11.5.sp, color = c.muted)
+                Spacer(Modifier.height(6.dp))
+                Text("手动导入数据包：版本 ${custom.version}，覆盖年份 ${custom.years.keys.sorted().joinToString("、")}（优先于内置与自动更新数据）", fontSize = 11.sp, color = c.accentB, lineHeight = 17.sp)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        ZhButton("导入数据包文件（JSON）", Modifier.fillMaxWidth()) {
+
+        Spacer(Modifier.height(16.dp))
+        Text("手动导入 / 导出（备用，一般无需使用）", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+        Spacer(Modifier.height(8.dp))
+        ZhButton("导入数据文件（JSON）", Modifier.fillMaxWidth()) {
             openDoc.launch(arrayOf("*/*"))
         }
         Spacer(Modifier.height(8.dp))
-        ZhButton("导出当前数据包（JSON）", Modifier.fillMaxWidth(), filled = false) {
+        ZhButton("导出手动数据文件（JSON）", Modifier.fillMaxWidth(), filled = false) {
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     try {
-                        val pack = HolidayPack(Holidays.BUILTIN_VERSION, state.holidayYears.toSortedMap())
+                        val pack = HolidayPack(state.prefs.packVersion(), state.holidayYears.toSortedMap())
                         val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
                         val f = File(dir, "zhili-holidays.json")
                         f.writeText(Holidays.packToJson(pack), Charsets.UTF_8)
-                        PosterRenderer.shareFile(ctx, f, "application/json", "导出知历节假日数据包")
+                        PosterRenderer.shareFile(ctx, f, "application/json", "导出知历节假日数据")
                         true
                     } catch (e: Exception) {
                         false
@@ -548,15 +623,15 @@ private fun DataPackPage(state: AppState) {
         }
         if (custom != null) {
             Spacer(Modifier.height(8.dp))
-            ZhButton("移除导入的数据包，恢复内置数据", Modifier.fillMaxWidth(), filled = false) {
+            ZhButton("移除手动导入的数据包", Modifier.fillMaxWidth(), filled = false) {
                 state.prefs.clearCustomPack()
                 state.reloadHolidayYears()
-                state.say("已移除自定义数据包")
+                state.say("已移除手动导入的数据包")
             }
         }
         Spacer(Modifier.height(14.dp))
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-            Text("数据包格式（schema 1）", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Text("数据文件格式（schema 1）", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.text)
             Spacer(Modifier.height(6.dp))
             Text(
                 "{\n  \"schema\": 1,\n  \"version\": \"2028.01\",\n  \"years\": {\n    \"2028\": {\n      \"doc\": \"国办发明电〔2027〕X号\",\n      \"pub\": \"2027-11-XX\",\n      \"items\": [\n        { \"name\": \"元旦\", \"start\": \"2028-01-01\", \"end\": \"2028-01-03\", \"work\": [] }\n      ]\n    }\n  }\n}",
@@ -588,24 +663,24 @@ private fun PrivacyPage() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(4.dp))
         InfoBlock(
-            "不联网 · 无广告 · 无统计 SDK",
-            "知历不声明 INTERNET 权限，从系统层面就无法联网：不会上传任何数据，也不会加载广告、资讯流或第三方统计 SDK。应用内没有账号、会员内购与云同步。"
+            "无广告 · 无统计 SDK · 不上传个人数据",
+            "知历不集成广告、资讯流、统计或推送 SDK，应用内没有账号、会员内购与云同步。应用仅通过 HTTPS 下载公开的法定节假日安排 JSON，不会读取、上传或共享你的个人信息、日程、纪念日与使用记录。"
         )
         InfoBlock(
-            "声明的权限（仅两项）",
-            "· POST_NOTIFICATIONS（Android 13+）：仅用于「本地提醒」弹通知，开启提醒开关时才会向你申请。\n· RECEIVE_BOOT_COMPLETED：开机后重新安排已开启的本地提醒。\n\n不申请：网络、定位、通讯录、存储、相机、麦克风、日历读写等任何其他权限。"
+            "声明的权限（三项）",
+            "· INTERNET：仅用于自动下载公开的法定节假日安排（开放节假日数据源），不访问其他网络地址，不上传任何数据。\n· POST_NOTIFICATIONS（Android 13+）：仅用于「本地提醒」弹通知，开启提醒开关时才会向你申请。\n· RECEIVE_BOOT_COMPLETED：开机后重新安排已开启的本地提醒。\n\n不申请：定位、通讯录、存储、相机、麦克风、日历读写等任何其他权限。"
         )
         InfoBlock(
-            "不申请权限也能用的系统能力",
-            "· 添加到日程：通过系统日历的新建日程界面（ACTION_INSERT）完成，由系统日历自行保存，知历不读取你的日程。\n· 导入 / 导出数据包：使用系统文件选择器（SAF），只接触你选中的那一个文件。\n· 分享日签与数据包：通过 FileProvider 临时授权给接收应用。\n· 桌面小组件、动态壁纸：均为系统本地组件，不产生网络访问。"
+            "无需额外权限的系统能力",
+            "· 添加到日程：通过系统日历的新建日程界面（ACTION_INSERT）完成，由系统日历自行保存，知历不读取你的日程。\n· 导入 / 导出数据包：使用系统文件选择器（SAF），只接触你选中的那一个文件。\n· 分享日签与数据包：通过 FileProvider 临时授权给接收应用。\n· 桌面小组件、动态壁纸：均为系统本地组件，本身不访问网络。"
         )
         InfoBlock(
             "数据保存在哪里",
-            "所有设置、纪念日与导入的数据包仅保存在本机应用私有目录（SharedPreferences）。卸载应用即全部清除，不会同步到任何服务器。"
+            "所有设置、纪念日、手动导入的数据包与自动更新的节假日数据仅保存在本机应用私有目录（SharedPreferences）。卸载应用即全部清除，不会同步到任何服务器。"
         )
         InfoBlock(
-            "第三方组件",
-            "lunar-java 1.7.9（6tail，MIT 许可）：纯本地农历 / 节气 / 干支 / 黄历计算库，不包含网络与广告代码。"
+            "第三方组件与数据来源",
+            "lunar-java 1.7.9（6tail，MIT 许可）：纯本地农历 / 节气 / 干支 / 黄历计算库，不包含网络与广告代码。\n法定节假日数据：holiday-cn（MIT 许可，依据国务院办公厅公开通知整理）。"
         )
         Spacer(Modifier.height(14.dp))
     }
@@ -618,17 +693,17 @@ private fun AboutPage() {
         Spacer(Modifier.height(4.dp))
         ZhCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), padding = 18.dp) {
             Text("知历", fontFamily = Serif, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.text)
-            Text("安卓无广告万年历 · 版本 1.2.0", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 3.dp))
+            Text("安卓无广告万年历 · 版本 1.3.0", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 3.dp))
             Spacer(Modifier.height(8.dp))
-            Text("安静、离线、零网络权限的日历：万年历黄历、中国法定节假日与调休、十二时辰知识。", fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp)
+            Text("安静、无广告的日历：万年历黄历、中国法定节假日与调休（自动更新）、十二时辰知识。", fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp)
         }
         InfoBlock(
             "功能一览",
-            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、表盘 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。"
+            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、表盘 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。"
         )
         InfoBlock(
             "数据来源",
-            "· 放假安排：2026 年 国办发明电〔2025〕7 号（2025-11-04 发布）；2027 年 国办发明电〔2026〕10 号（2026-11-05 发布）。后续年份请通过数据包导入。\n· 农历、节气、干支、宜忌：本地计算，节气时刻为北京时间（UTC+8）。\n· 十二时辰经络与养生提示：传统中医养生文化展示。"
+            "· 放假安排：内置 2026 年 国办发明电〔2025〕7 号（2025-11-04 发布）、2027 年 国办发明电〔2026〕10 号（2026-11-05 发布）；后续年份由应用自动联网更新（数据源 holiday-cn，依据国务院办公厅公开通知整理）。\n· 农历、节气、干支、宜忌：本地计算，节气时刻为北京时间（UTC+8）。\n· 十二时辰经络与养生提示：传统中医养生文化展示。"
         )
         InfoBlock(
             "免责声明",

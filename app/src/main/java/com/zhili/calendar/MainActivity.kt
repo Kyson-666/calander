@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import com.zhili.calendar.data.AppPrefs
+import com.zhili.calendar.data.HolidayUpdater
 import com.zhili.calendar.ui.ZhiLiApp
 
 class MainActivity : ComponentActivity() {
@@ -19,6 +20,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleIntent(intent)
         val prefs = AppPrefs(applicationContext)
+        HolidayUpdater.schedulePeriodic(applicationContext)
         setContent { ZhiLiApp(prefs, tabRequest) }
     }
 

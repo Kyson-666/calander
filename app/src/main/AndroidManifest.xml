@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 仅声明本地提醒所需的两项普通权限；不声明 INTERNET，从系统层面保证无法联网 -->
+    <!-- 本地提醒两项普通权限 + 仅用于自动获取公开法定节假日数据的网络权限；不上传任何个人数据 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="true"
@@ -87,6 +88,12 @@
                 android:name="android.service.wallpaper"
                 android:resource="@xml/shichen_wallpaper" />
         </service>
+
+        <!-- 节假日数据后台自动更新（约每 12 小时，需联网） -->
+        <service
+            android:name=".data.HolidaySyncJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- 日签 / 数据包本地分享 -->
         <provider
