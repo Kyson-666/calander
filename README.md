@@ -44,7 +44,6 @@
 - **多源回退与离线兜底**：按顺序尝试 jsDelivr CDN、GitHub Raw、Fastly CDN 三个 HTTPS 源；网络不可用时继续使用内置 2026 / 2027 数据与上次成功同步的缓存
 - **数据来源**：开放节假日数据 [holiday-cn](https://github.com/NateScarlet/holiday-cn)（MIT，依据国务院办公厅公开通知整理），每年一个 JSON；只下载公开数据，不上传任何个人信息
 - **界面修正**：底部 Tab「时辰」「假日」图标按原型补齐；节假日页标题改为「国务院办公厅放假安排 · 自动更新」
-- **正式签名**：release 构建使用项目根目录的正式 keystore（本地 `keystore.properties` 配置，均不提交到 Git）
 
 ### 明确不做
 
@@ -124,13 +123,6 @@ app/src/test/resources/          holiday-cn 2026 / 2027 样例 JSON（用于校�
 ```
 
 **Windows 中文路径提示**：工程位于含中文的目录时，`gradle.properties` 已设置 `android.overridePathCheck=true` 才能通过 AGP 校验；另外 Gradle 8.2.1 在中文路径下运行 `testDebugUnitTest` 会出现测试类 `ClassNotFoundException`，此时可给工程目录建一个纯 ASCII 的目录联接（`mklink /J C:\zhili-asc D:\文档\github\calander-zhi`），在联接路径下执行测试即可。
-
-### 签名说明
-
-`release` 构建从项目根目录的 `keystore.properties` 读取签名配置，使用 `zhili-release.jks`（alias `zhili`）进行正式签名；`keystore.properties` 与 `*.jks` 均已在 `.gitignore` 中忽略，**不会提交到仓库**。若缺少 `keystore.properties`，本地构建会退回 debug 签名。
-
-- 正式签名与之前的 debug 签名不兼容：已安装 1.2.0（debug 签名）的设备需先卸载旧版再安装 1.3.0。
-- 请妥善备份 `zhili-release.jks` 与 `keystore.properties`，后续升级必须使用同一把密钥。
 
 ## 历法口径
 
