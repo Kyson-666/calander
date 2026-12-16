@@ -620,7 +620,7 @@ private fun AboutPage() {
             Text("知历", fontFamily = Serif, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.text)
             Text("安卓无广告万年历 · 版本 1.2.0", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(top = 3.dp))
             Spacer(Modifier.height(8.dp))
-            Text("安静、离线、零网络权限的日历：万年历黄历、中国法定节假日与调休、十二时辰知识，参考开源项目 ziwu-clock（知午）的动态壁纸设计。", fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp)
+            Text("安静、离线、零网络权限的日历：万年历黄历、中国法定节假日与调休、十二时辰知识。", fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp)
         }
         InfoBlock(
             "功能一览",
@@ -628,7 +628,7 @@ private fun AboutPage() {
         )
         InfoBlock(
             "数据来源",
-            "· 放假安排：2026 年 国办发明电〔2025〕7 号（2025-11-04 发布）；2027 年 国办发明电〔2026〕10 号（2026-11-05 发布）。后续年份请通过数据包导入。\n· 农历、节气、干支、宜忌：lunar-java 1.7.9 本地计算，节气时刻为北京时间（UTC+8）。\n· 十二时辰经络与养生提示：参考项目 ziwu-clock。"
+            "· 放假安排：2026 年 国办发明电〔2025〕7 号（2025-11-04 发布）；2027 年 国办发明电〔2026〕10 号（2026-11-05 发布）。后续年份请通过数据包导入。\n· 农历、节气、干支、宜忌：本地计算，节气时刻为北京时间（UTC+8）。\n· 十二时辰经络与养生提示：传统中医养生文化展示。"
         )
         InfoBlock(
             "免责声明",

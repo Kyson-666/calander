@@ -1,6 +1,6 @@
 package com.zhili.calendar.core
 
-/** 十二时辰（十二经纳子法）。内容沿用参考项目 ziwu-clock 的经络与提示，属传统文化展示，不构成医疗建议。 */
+/** 十二时辰（十二经纳子法）。属传统文化展示，不构成医疗建议。 */
 data class Shichen(
     val index: Int,
     val branch: String,

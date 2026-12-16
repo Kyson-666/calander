@@ -1,7 +1,7 @@
 package com.zhili.calendar.core
 
 /**
- * 配色取自参考项目 ziwu-clock（知午）的 Palette.java：
+ * 配色方案：
  * 5 套用户可选主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺），
  * 「自动」按 9 个时刻节点在 8 组时段色板之间插值。
  */

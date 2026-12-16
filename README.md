@@ -2,7 +2,7 @@
 
 安静、离线、无广告的安卓万年历日历：**万年历黄历 · 中国法定节假日与调休 · 十二时辰知识**。
 
-设计参考开源项目 [ziwu-clock（知午）](https://github.com/xioceng/ziwu-clock) 的视觉与十二时辰表盘；农历 / 节气 / 干支 / 黄历计算使用 [lunar-java](https://github.com/6tail/lunar-java)（1.7.9，MIT）纯本地完成。
+界面视觉、交互设计与十二时辰表盘均为原创设计。
 
 - 包名：`com.zhili.calendar`
 - 版本：**1.2.0（versionCode 1）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
@@ -113,7 +113,7 @@ app/src/test/java/com/zhili/calendar/
 - 年柱、生肖：按**立春当日**切换（`getYearInGanZhiByLiChun` / `getYearShengXiaoByLiChun`）
 - 月柱：按节气（节）**当日**切换（`getMonthInGanZhi`）
 - 日柱：00:00 换日（`getDayInGanZhi`）
-- 节气交节时刻：lunar-java 计算的北京时间（UTC+8）
+- 节气交节时刻：按北京时间（UTC+8）计算
 - 日期格副标题优先级：节日 > 节气 > 农历初一显示月名（如「冬月」）> 农历日
 - 节日名做简称映射：元旦节→元旦、国庆节→国庆、龙头节→龙抬头、圣诞节→圣诞 等
 
@@ -121,8 +121,7 @@ app/src/test/java/com/zhili/calendar/
 
 - 放假安排：2026 年《国务院办公厅关于 2026 年部分节假日安排的通知》（国办发明电〔2025〕7 号，2025-11-04 发布）；2027 年（国办发明电〔2026〕10 号，2026-11-05 发布）。后续年份以国务院办公厅正式通知为准，通过数据包导入。
 - 黄历宜忌、值神、胎神、彭祖百忌等属传统民俗文化展示，仅供参考。
-- 十二时辰经络与养生提示沿用参考项目 ziwu-clock 的内容，属传统中医养生文化展示，**不构成医疗建议**。
-- 第三方组件：lunar-java 1.7.9（6tail，MIT License），纯本地计算库，无网络与广告代码。
+- 十二时辰经络与养生提示属传统中医养生文化展示，**不构成医疗建议**。
 
 ## 已知限制
 

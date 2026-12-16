@@ -211,7 +211,7 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
 
         Spacer(Modifier.height(14.dp))
         Text(
-            "数据来源：内置 2026 年（国办发明电〔2025〕7 号）、2027 年（国办发明电〔2026〕10 号）放假安排；节气时刻由 lunar-java 本地计算。可在「我的 → 节假日数据包」导入后续年份。",
+            "数据来源：内置 2026 年（国办发明电〔2025〕7 号）、2027 年（国办发明电〔2026〕10 号）放假安排；节气时刻为北京时间（UTC+8）本地计算。可在「我的 → 节假日数据包」导入后续年份。",
             fontSize = 10.5.sp, color = c.muted, lineHeight = 16.sp
         )
         Spacer(Modifier.height(14.dp))

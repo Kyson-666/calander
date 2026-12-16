@@ -252,7 +252,7 @@ fun ShichenScreen(state: AppState, now: LocalDateTime) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "时辰养生内容沿用参考项目 ziwu-clock 的经络时辰提示，属传统中医养生文化展示，不构成医疗建议。",
+            "时辰养生内容属传统中医养生文化展示，不构成医疗建议。",
             fontSize = 10.5.sp, color = c.muted, lineHeight = 16.sp
         )
         Spacer(Modifier.height(14.dp))

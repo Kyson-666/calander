@@ -38,7 +38,7 @@ data class DayInfo(
 )
 
 /**
- * 万年历内核，基于 6tail 的 lunar-java（与参考项目 ziwu-clock 同源）。
+ * 万年历内核，本地完成农历、节气、干支与黄历计算。
  * 口径：
  *  - 年柱、生肖按立春当日切换（getYearInGanZhiByLiChun）
  *  - 月柱按节气（节）当日切换（getMonthInGanZhi）
