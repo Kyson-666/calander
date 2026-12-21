@@ -46,7 +46,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- 桌面小组件：今日 2×2 / 月历 4×5 / 表盘 2×2 -->
+        <!-- 桌面小组件：今日 2×2 / 月历 4×5 / 时辰 2×2 -->
         <receiver
             android:name=".widget.TodayWidgetProvider"
             android:exported="true"

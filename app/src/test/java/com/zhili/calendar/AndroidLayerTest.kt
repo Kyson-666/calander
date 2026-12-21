@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.view.LayoutInflater
+import android.widget.TextClock
 import androidx.test.core.app.ApplicationProvider
 import com.zhili.calendar.core.Anniversary
 import com.zhili.calendar.core.HolidayItem
@@ -281,6 +283,37 @@ class AndroidLayerTest {
         val tiny = WidgetRenderer.renderDial(ctx, prefs, 40, 40, 1f)
         assertEquals(60, tiny.width)
         tiny.recycle()
+        // 时辰 2×2 精简卡片：开关秒数、非正方形尺寸与固定时刻均能正常渲染
+        prefs.theme = "ink"
+        prefs.showSeconds = true
+        val fixed = LocalDateTime.of(2026, 12, 16, 16, 29, 8)
+        val withSec = WidgetRenderer.renderDial(ctx, prefs, 150, 150, 2f, fixed)
+        assertEquals(255, Color.alpha(withSec.getPixel(150, 120)))
+        withSec.recycle()
+        prefs.showSeconds = false
+        val wide = WidgetRenderer.renderDial(ctx, prefs, 220, 120, 2f, fixed)
+        assertEquals(440, wide.width)
+        assertEquals(240, wide.height)
+        assertEquals(255, Color.alpha(wide.getPixel(220, 120)))
+        assertEquals("圆角外应为透明", 0, Color.alpha(wide.getPixel(0, 0)))
+        wide.recycle()
+    }
+
+    @Test
+    fun shichenWidget_usesLiveClockLayout() {
+        val root = LayoutInflater.from(ctx).inflate(R.layout.widget_shichen_live, null)
+        val hm = root.findViewById<TextClock>(R.id.widget_time_hm)
+        val sec = root.findViewById<TextClock>(R.id.widget_time_sec)
+        assertNotNull(hm)
+        assertNotNull(sec)
+        assertEquals("HH:mm", hm.format24Hour)
+        assertEquals(":ss", sec.format24Hour)
+        // 关闭时间绘制的背景位图仍能正常渲染（实际桌面由 TextClock 叠加显示时间）
+        prefs.theme = "ink"
+        val bg = WidgetRenderer.renderDial(ctx, prefs, 150, 150, 2f, LocalDateTime.of(2026, 12, 16, 16, 29, 8), drawTime = false)
+        assertEquals(300, bg.width)
+        assertEquals(255, Color.alpha(bg.getPixel(150, 150)))
+        bg.recycle()
     }
 
     @Test

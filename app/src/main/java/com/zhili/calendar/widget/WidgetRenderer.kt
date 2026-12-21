@@ -17,7 +17,7 @@ import com.zhili.calendar.gfx.Gfx
 import java.time.LocalDateTime
 import java.time.YearMonth
 
-/** 三款桌面小组件的位图渲染：今日 2×2、月历 4×5、表盘 2×2。 */
+/** 三款桌面小组件的位图渲染：今日 2×2、月历 4×5、时辰 2×2（极简时间卡片）。 */
 object WidgetRenderer {
     private fun fit(text: String, paint: Paint, maxWidth: Float): String {
         if (paint.measureText(text) <= maxWidth) return text
@@ -185,38 +185,86 @@ object WidgetRenderer {
         return bmp
     }
 
-    fun renderDial(ctx: Context, prefs: AppPrefs, wDp: Int, hDp: Int, density: Float): Bitmap {
+    /**
+     * 2×2 时辰小组件：只保留大号时间、当前时辰与当令经络、今日宜忌。
+     * 不再绘制十二时辰圆盘，避免在小尺寸下文字过小、影响直接读时。
+     */
+    fun renderDial(
+        ctx: Context,
+        prefs: AppPrefs,
+        wDp: Int,
+        hDp: Int,
+        density: Float,
+        now: LocalDateTime = LocalDateTime.now(),
+        drawTime: Boolean = true
+    ): Bitmap {
         val W = (wDp * density).toInt().coerceAtLeast(60)
         val H = (hDp * density).toInt().coerceAtLeast(60)
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val now = LocalDateTime.now()
         val palette = currentPalette(prefs, now)
+        val info = LunarEngine.day(Dates.key(now.toLocalDate()))
         val w = W.toFloat()
         val h = H.toFloat()
         base(canvas, w, h, density, palette)
 
         val u = minOf(w, h) / 180f
         val cx = w / 2f
-        val cy = h / 2f
-        val R = minOf(w, h) * 0.455f
-        val curIdx = ShichenData.indexOf(now.hour)
-        val cur = ShichenData.of(curIdx)
-        val elapsed = ShichenData.elapsedSeconds(now.hour, now.minute, now.second)
-        Gfx.drawDial(canvas, cx, cy, R, palette, curIdx, -1, elapsed / 7200f, withLabels = true)
-
+        val margin = 14f * u
         val text = Gfx.color(palette.text)
-        val accentB = Gfx.color(palette.accentB)
         val muted = Gfx.color(palette.muted)
-        val timeText = String.format("%02d:%02d", now.hour, now.minute) + if (prefs.showSeconds) String.format(":%02d", now.second) else ""
-        val pTime = Gfx.textPaint(text, 16.5f * u, Gfx.serif(true), Paint.Align.CENTER)
-        canvas.drawText(timeText, cx, Gfx.centerBaseY(pTime, cy - 10f * u), pTime)
-        val pSc = Gfx.textPaint(accentB, 8.5f * u, Gfx.sans(true), Paint.Align.CENTER)
-        canvas.drawText("${cur.branch}时 · ${cur.meridian}", cx, Gfx.centerBaseY(pSc, cy + 4f * u), pSc)
-        if (prefs.showTips) {
-            val pTip = Gfx.textPaint(muted, 6.2f * u, Gfx.sans(false), Paint.Align.CENTER)
-            canvas.drawText(fit(cur.phrase, pTip, R * 1.0f), cx, Gfx.centerBaseY(pTip, cy + 18f * u), pTip)
+        val accent = Gfx.color(palette.accent)
+        val accentB = Gfx.color(palette.accentB)
+        val jiColor = Gfx.color(if (palette.light) "C0392B" else "E2604A")
+        val hair = Gfx.color(palette.text, 26)
+
+        // 大号时间：HH:mm 为主，秒数用小一号字跟在右侧（尊重「表盘显示秒」开关）
+        // 桌面端实际由原生 TextClock 实时绘制，这里仅在预览 / 位图模式（drawTime=true）时绘制
+        if (drawTime) {
+            val hm = String.format("%02d:%02d", now.hour, now.minute)
+            val showSec = prefs.showSeconds
+            val pTime = Gfx.textPaint(text, (if (showSec) 38f else 47f) * u, Gfx.serif(true))
+            val timeY = Gfx.centerBaseY(pTime, 0.27f * h)
+            if (showSec) {
+                val pSec = Gfx.textPaint(muted, 16f * u, Gfx.sans(true))
+                val sec = String.format(":%02d", now.second)
+                val gap = 3f * u
+                val total = pTime.measureText(hm) + gap + pSec.measureText(sec)
+                val x0 = cx - total / 2f
+                canvas.drawText(hm, x0, timeY, pTime)
+                canvas.drawText(sec, x0 + pTime.measureText(hm) + gap, timeY, pSec)
+            } else {
+                canvas.drawText(hm, cx, timeY, Gfx.textPaint(text, 47f * u, Gfx.serif(true), Paint.Align.CENTER))
+            }
         }
+
+        // 当前时辰与当令经络
+        val cur = ShichenData.of(ShichenData.indexOf(now.hour))
+        val pSc = Gfx.textPaint(accentB, 16f * u, Gfx.sans(true), Paint.Align.CENTER)
+        val scLine = fit("${cur.branch}时 · ${cur.meridian}当令", pSc, w - margin * 2f)
+        canvas.drawText(scLine, cx, Gfx.centerBaseY(pSc, 0.455f * h), pSc)
+
+        // 宜 / 忌 收纳在轻量圆角面板中，保证小尺寸下也清晰可读
+        val boxTop = 0.57f * h
+        val boxBottom = 0.90f * h
+        Gfx.roundRect(
+            canvas, margin, boxTop, w - margin, boxBottom, 14f * u,
+            Gfx.color(palette.text, 14), hair, 1.2f * u
+        )
+        val rowY1 = boxTop + (boxBottom - boxTop) * 0.29f
+        val rowY2 = boxTop + (boxBottom - boxTop) * 0.71f
+        canvas.drawLine(margin + 12f * u, boxTop + (boxBottom - boxTop) * 0.50f, w - margin - 12f * u, boxTop + (boxBottom - boxTop) * 0.50f, Gfx.stroke(hair, 1f * u))
+
+        val pTag = Gfx.textPaint(accent, 14.5f * u, Gfx.sans(true))
+        val pTagJi = Gfx.textPaint(jiColor, 14.5f * u, Gfx.sans(true))
+        val pLine = Gfx.textPaint(text, 12f * u, Gfx.sans(false))
+        val tagX = margin + 12f * u
+        val lineX = tagX + 20f * u
+        val lineW = w - margin - 12f * u - lineX
+        canvas.drawText("宜", tagX, Gfx.centerBaseY(pTag, rowY1), pTag)
+        canvas.drawText(fit(info.yi.joinToString(" "), pLine, lineW), lineX, Gfx.centerBaseY(pLine, rowY1), pLine)
+        canvas.drawText("忌", tagX, Gfx.centerBaseY(pTagJi, rowY2), pTagJi)
+        canvas.drawText(fit(info.ji.joinToString(" "), pLine, lineW), lineX, Gfx.centerBaseY(pLine, rowY2), pLine)
         return bmp
     }
 }

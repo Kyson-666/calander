@@ -234,7 +234,7 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
                 pinWidget(ctx, MonthWidgetProvider::class.java, state)
             }
             Spacer(Modifier.width(8.dp))
-            WidgetCard(Modifier.weight(1f), "表盘", "2×2", "十二时辰圆盘") {
+            WidgetCard(Modifier.weight(1f), "时辰", "2×2", "时间 · 时辰 · 宜忌") {
                 pinWidget(ctx, DialWidgetProvider::class.java, state)
             }
         }
@@ -242,7 +242,7 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
 
         SectionLabel("更多")
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-            MoreRow("桌面小组件", "一键添加今日 / 月历 / 表盘到桌面") { state.subPage = "widgets" }
+            MoreRow("桌面小组件", "一键添加今日 / 月历 / 时辰到桌面") { state.subPage = "widgets" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
             MoreRow("节假日数据", "自动更新 · ${holidayYearsLabel(state.holidayYears.keys)}") { state.subPage = "datapack" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
@@ -713,7 +713,7 @@ private fun PrivacyPage() {
         Spacer(Modifier.height(4.dp))
         InfoBlock(
             "无广告 · 无统计 SDK · 不上传个人数据",
-            "知历不集成广告、资讯流、统计或推送 SDK，应用内没有账号、会员内购与云同步。应用仅通过 HTTPS 下载公开的法定节假日安排 JSON、检查 GitHub Release 版本信息与下载新版本安装包，不会读取、上传或共享你的个人信息、日程、纪念日与使用记录。"
+            "知历不集成广告、资讯流、统计或推送 SDK，应用内没有账号、会员内购与云同步。应用仅通过 HTTPS 下载公开的法定节假日安排 JSON、检查 GitHub Release 版本信息与下载新版本安装包，不会读取、上传或共享你的个人信息、纪念日与使用记录。"
         )
         InfoBlock(
             "声明的权限（四项）",
@@ -721,7 +721,7 @@ private fun PrivacyPage() {
         )
         InfoBlock(
             "无需额外权限的系统能力",
-            "· 添加到日程：通过系统日历的新建日程界面（ACTION_INSERT）完成，由系统日历自行保存，知历不读取你的日程。\n· 导入 / 导出数据包：使用系统文件选择器（SAF），只接触你选中的那一个文件。\n· 分享日签与数据包：通过 FileProvider 临时授权给接收应用。\n· 桌面小组件、动态壁纸：均为系统本地组件，本身不访问网络。"
+            "· 导入 / 导出数据包：使用系统文件选择器（SAF），只接触你选中的那一个文件。\n· 分享日签与数据包：通过 FileProvider 临时授权给接收应用。\n· 桌面小组件、动态壁纸：均为系统本地组件，本身不访问网络。"
         )
         InfoBlock(
             "数据保存在哪里",
@@ -897,7 +897,7 @@ private fun WidgetsPage(state: AppState) {
         )
         WidgetPinCard("知历 · 今日", "2×2", "农历大字、干支、宜忌与当前时辰", TodayWidgetProvider::class.java, state)
         WidgetPinCard("知历 · 月历", "4×5", "整月日历：农历、节气、休 / 班角标", MonthWidgetProvider::class.java, state)
-        WidgetPinCard("知历 · 时辰表盘", "2×2", "十二时辰圆盘、当前时辰与当令经络", DialWidgetProvider::class.java, state)
+        WidgetPinCard("知历 · 时辰", "2×2", "大字时间、当前时辰与当令经络、今日宜忌", DialWidgetProvider::class.java, state)
         InfoBlock(
             "刷新与点击",
             "小组件约每 30 分钟由系统刷新一次；打开知历、修改主题或显示开关后立即刷新。点按小组件会直接打开知历对应页面。"
@@ -936,7 +936,7 @@ private fun AboutPage() {
         }
         InfoBlock(
             "功能一览",
-            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、表盘 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。"
+            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、今日宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。"
         )
         InfoBlock(
             "数据来源",

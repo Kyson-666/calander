@@ -40,8 +40,42 @@ class LunarEngineTest {
         assertEquals("海中金", d.naYin)
         assertEquals("甲不开仓财物耗散", d.pengZuGan)
         assertEquals("子不问卜自惹祸殃", d.pengZuZhi)
+        assertEquals(listOf("天恩", "天赦", "月恩", "四相", "官日", "敬安", "金匮"), d.jiShen)
+        assertEquals(listOf("月建", "小时", "土府", "月厌", "地火"), d.xiongSha)
+        assertEquals("东北", d.xiShen)
+        assertEquals("东北", d.caiShen)
+        assertEquals("正北", d.fuShen)
+        assertEquals("西南", d.yangGui)
+        assertEquals("东北", d.yinGui)
+        assertEquals("寅命互禄 癸命进禄", d.dayLu)
+        assertEquals("戌亥", d.xunKong)
+        assertEquals("上弦", d.yueXiang)
+        assertEquals("虎始交", d.wuHou)
+        assertEquals("一白水 · 贪狼", d.nineStar)
+        assertEquals("吉", d.nineStarLuck)
+        assertEquals("正北", d.nineStarDir)
         assertEquals(Term("大雪", "2026-12-07", "10:52"), d.prevTerm)
         assertEquals(Term("冬至", "2026-12-22", "04:50"), d.nextTerm)
+    }
+
+    @Test
+    fun day20261221_almanacExtras() {
+        val d = LunarEngine.day(2026, 12, 21)
+        assertEquals(listOf("五富", "不将", "益后"), d.jiShen)
+        assertEquals(listOf("劫煞", "小耗", "重日", "元武"), d.xiongSha)
+        assertEquals("东北", d.xiShen)
+        assertEquals("正北", d.caiShen)
+        assertEquals("正北", d.fuShen)
+        assertEquals("正北", d.yangGui)
+        assertEquals("西南", d.yinGui)
+        // 日禄中的半角逗号统一为顿号，便于阅读
+        assertEquals("午命互禄 丙、戊命进禄", d.dayLu)
+        assertEquals("戌亥", d.xunKong)
+        assertEquals("渐盈凸", d.yueXiang)
+        assertEquals("荔挺出", d.wuHou)
+        assertEquals("六白金 · 武曲", d.nineStar)
+        assertEquals("吉", d.nineStarLuck)
+        assertEquals("西北", d.nineStarDir)
     }
 
     @Test
@@ -67,6 +101,11 @@ class LunarEngineTest {
         assertEquals("占碓磨外正南", d.tai)
         assertEquals("庚不经络织机虚张", d.pengZuGan)
         assertEquals("午不苫盖屋主更张", d.pengZuZhi)
+        assertEquals("西北", d.xiShen)
+        assertEquals("正东", d.caiShen)
+        assertEquals("正西", d.nineStarDir)
+        assertEquals("凶", d.nineStarLuck)
+        assertEquals("七赤金 · 破军", d.nineStar)
         assertEquals("冬至", d.prevTerm.name)
         assertEquals(Term("小寒", "2027-01-05", "22:09"), d.nextTerm)
     }
@@ -199,6 +238,14 @@ class LunarEngineTest {
             assertTrue("忌为空：${info.key}", info.ji.isNotEmpty())
             assertTrue("副标题为空：${info.key}", info.sub.isNotEmpty())
             assertTrue("值神为空：${info.key}", info.tianShen.isNotEmpty())
+            assertTrue("吉神宜趋为空：${info.key}", info.jiShen.isNotEmpty())
+            assertTrue("凶煞宜忌为空：${info.key}", info.xiongSha.isNotEmpty())
+            assertTrue("诸神方位为空：${info.key}", listOf(info.xiShen, info.caiShen, info.fuShen, info.yangGui, info.yinGui).all { it.isNotEmpty() })
+            assertTrue("日禄为空：${info.key}", info.dayLu.isNotEmpty())
+            assertTrue("旬空为空：${info.key}", info.xunKong.isNotEmpty())
+            assertTrue("月相为空：${info.key}", info.yueXiang.isNotEmpty())
+            assertTrue("物候为空：${info.key}", info.wuHou.isNotEmpty())
+            assertTrue("九星为空：${info.key}", info.nineStar.isNotEmpty() && info.nineStarLuck.isNotEmpty() && info.nineStarDir.isNotEmpty())
             d = d.plusDays(1)
         }
     }

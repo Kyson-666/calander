@@ -33,6 +33,20 @@ data class DayInfo(
     val naYin: String,
     val pengZuGan: String,
     val pengZuZhi: String,
+    val jiShen: List<String>,
+    val xiongSha: List<String>,
+    val xiShen: String,
+    val caiShen: String,
+    val fuShen: String,
+    val yangGui: String,
+    val yinGui: String,
+    val dayLu: String,
+    val xunKong: String,
+    val yueXiang: String,
+    val wuHou: String,
+    val nineStar: String,
+    val nineStarLuck: String,
+    val nineStarDir: String,
     val prevTerm: Term,
     val nextTerm: Term
 )
@@ -92,6 +106,7 @@ object LunarEngine {
             sub = dayCn; kind = "lunar"
         }
         val (prev, next) = termAround(key)
+        val nine = l.dayNineStar
         return DayInfo(
             key = key,
             lunarMonthCn = lunarMonthCn,
@@ -120,6 +135,20 @@ object LunarEngine {
             naYin = l.dayNaYin,
             pengZuGan = l.pengZuGan,
             pengZuZhi = l.pengZuZhi,
+            jiShen = l.dayJiShen.toList(),
+            xiongSha = l.dayXiongSha.toList(),
+            xiShen = l.dayPositionXiDesc,
+            caiShen = l.dayPositionCaiDesc,
+            fuShen = l.dayPositionFuDesc,
+            yangGui = l.dayPositionYangGuiDesc,
+            yinGui = l.dayPositionYinGuiDesc,
+            dayLu = l.dayLu.replace(",", "、"),
+            xunKong = l.dayXunKong,
+            yueXiang = l.yueXiang,
+            wuHou = l.wuHou,
+            nineStar = "${nine.number}${nine.color}${nine.wuXing} · ${nine.nameInXuanKong}",
+            nineStarLuck = nine.luckInXuanKong,
+            nineStarDir = nine.positionDesc,
             prevTerm = prev,
             nextTerm = next
         )
