@@ -22,6 +22,8 @@ import kotlin.math.max
 /** 小组件基类：读取选项尺寸 → 本地 Canvas 渲染位图 → RemoteViews 更新。 */
 abstract class BaseWidgetProvider : AppWidgetProvider() {
     abstract val clickTab: String
+    /** 点击后直达的子页标识；空串表示仅 Tab（如纪念日组件传 "anniversary"） */
+    open val clickSub: String get() = ""
     open val layoutRes: Int get() = R.layout.widget_frame
     abstract fun render(ctx: Context, prefs: AppPrefs, wDp: Int, hDp: Int, density: Float): Bitmap
 
@@ -49,7 +51,7 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
                 val scale = minOf(baseDensity, 440f / max(wDp, hDp))
                 val views = RemoteViews(context.packageName, layoutRes)
                 views.setImageViewBitmap(R.id.widget_image, renderForWidget(context, prefs, wDp, hDp, scale))
-                views.setOnClickPendingIntent(R.id.widget_image, MainActivity.launchIntent(context, clickTab))
+                views.setOnClickPendingIntent(R.id.widget_image, MainActivity.launchIntent(context, clickTab, clickSub))
                 bindExtra(context, prefs, views, wDp, hDp, baseDensity)
                 appWidgetManager.updateAppWidget(id, views)
             } catch (e: Exception) {
@@ -113,12 +115,44 @@ class DialWidgetProvider : BaseWidgetProvider() {
     }
 }
 
-/** 偏好改变后刷新所有已添加到桌面的知历小组件 */
+/** 纪念日 2×2：点击直达「我的 → 农历生日与纪念日」子页（sub="anniversary"）。 */
+class AnniversaryWidgetProvider : BaseWidgetProvider() {
+    override val clickTab: String = "mine"
+    override val clickSub: String = "anniversary"
+    override val layoutRes: Int get() = R.layout.widget_anniv
+    override fun render(ctx: Context, prefs: AppPrefs, wDp: Int, hDp: Int, density: Float): Bitmap =
+        WidgetRenderer.renderAnniversary(ctx, prefs, wDp, hDp, density)
+}
+
+/** 周历 4×2：点击进日历 Tab。 */
+class WeekWidgetProvider : BaseWidgetProvider() {
+    override val clickTab: String = "calendar"
+    override val layoutRes: Int get() = R.layout.widget_week
+    override fun render(ctx: Context, prefs: AppPrefs, wDp: Int, hDp: Int, density: Float): Bitmap =
+        WidgetRenderer.renderWeek(ctx, prefs, wDp, hDp, density)
+}
+
+/** 节气 4×2：点击进假日 Tab。 */
+class TermWidgetProvider : BaseWidgetProvider() {
+    override val clickTab: String = "holiday"
+    override val layoutRes: Int get() = R.layout.widget_term
+    override fun render(ctx: Context, prefs: AppPrefs, wDp: Int, hDp: Int, density: Float): Bitmap =
+        WidgetRenderer.renderTerm(ctx, prefs, wDp, hDp, density)
+}
+
+/** 偏好改变后刷新所有已添加到桌面的知历小组件（共 6 款） */
 object WidgetUpdater {
     fun updateAll(context: Context) {
         val app = context.applicationContext
         val am = try { AppWidgetManager.getInstance(app) } catch (e: Exception) { null } ?: return
-        val providers = listOf(TodayWidgetProvider::class.java, MonthWidgetProvider::class.java, DialWidgetProvider::class.java)
+        val providers = listOf(
+            TodayWidgetProvider::class.java,
+            MonthWidgetProvider::class.java,
+            DialWidgetProvider::class.java,
+            AnniversaryWidgetProvider::class.java,
+            WeekWidgetProvider::class.java,
+            TermWidgetProvider::class.java
+        )
         for (provider in providers) {
             try {
                 val ids = am.getAppWidgetIds(ComponentName(app, provider))

@@ -18,7 +18,7 @@
         <!-- 小米 / HyperOS 小部件版本标记：新增或调整小部件时递增 -->
         <meta-data
             android:name="miuiWidgetVersion"
-            android:value="1" />
+            android:value="2" />
 
         <activity
             android:name=".MainActivity"
@@ -34,6 +34,10 @@
         <!-- 本地提醒 -->
         <receiver
             android:name=".remind.ReminderReceiver"
+            android:exported="false" />
+        <!-- 每日宜忌早报：独立 action，内部广播，不对外导出 -->
+        <receiver
+            android:name=".remind.DigestReceiver"
             android:exported="false" />
         <receiver
             android:name=".remind.BootReceiver"
@@ -79,6 +83,41 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_dial_info" />
+        </receiver>
+
+        <!-- 桌面小组件：纪念日 2×2 / 周历 4×2 / 节气 4×2 -->
+        <receiver
+            android:name=".widget.AnniversaryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_anniv_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_anniv_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WeekWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_week_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_week_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.TermWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_term_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_term_info" />
         </receiver>
 
         <!-- 时辰表盘动态壁纸 -->

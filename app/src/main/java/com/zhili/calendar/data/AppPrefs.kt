@@ -3,6 +3,8 @@ package com.zhili.calendar.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.zhili.calendar.core.Anniversary
+import com.zhili.calendar.core.Digest
+import com.zhili.calendar.core.SeniorLevel
 import com.zhili.calendar.core.HolidayPack
 import com.zhili.calendar.core.HolidayYear
 import com.zhili.calendar.core.Holidays
@@ -18,9 +20,29 @@ class AppPrefs(context: Context) {
         get() = sp.getString("theme", "auto") ?: "auto"
         set(v) { sp.edit().putString("theme", v).apply() }
 
+    /** 旧版布尔长辈偏好（保留读写兼容既有测试与旧数据）；新逻辑以 [seniorLevelCode] 为准。 */
     var senior: Boolean
         get() = sp.getBoolean("senior", false)
         set(v) { sp.edit().putBoolean("senior", v).apply() }
+
+    /**
+     * 长辈模式三档偏好（键 "senior_level"，存 SeniorLevel.code）。
+     * 读取时若新键缺失，用 [SeniorLevel.migrate] 从旧 `senior` 布尔迁移：true→大字，false/未设置→标准。
+     * 写入时同步回写旧布尔键（大字=true，其余=false），保证旧版本读取一致。
+     */
+    var seniorLevelCode: String
+        get() {
+            val raw = sp.getString("senior_level", null)
+            if (!raw.isNullOrBlank()) return SeniorLevel.fromCode(raw).code
+            return SeniorLevel.migrate(sp.getBoolean("senior", false)).code
+        }
+        set(v) {
+            val level = SeniorLevel.fromCode(v)
+            sp.edit()
+                .putString("senior_level", level.code)
+                .putBoolean("senior", level == SeniorLevel.LARGE)
+                .apply()
+        }
 
     /** 1 = 周一为一周开始（默认），0 = 周日 */
     var weekStart: Int
@@ -62,6 +84,11 @@ class AppPrefs(context: Context) {
     var remindAnniversary: Boolean
         get() = sp.getBoolean("remind_anniv", true)
         set(v) { sp.edit().putBoolean("remind_anniv", v).apply() }
+
+    /** 每日宜忌早报（每天 08:00 本地通知，默认关闭）；偏好键独立于既有提醒键。 */
+    var digestOn: Boolean
+        get() = sp.getBoolean(Digest.PREF_ON, Digest.DEFAULT_ON)
+        set(v) { sp.edit().putBoolean(Digest.PREF_ON, v).apply() }
 
     /** 时辰提示音（默认关闭） */
     var soundOn: Boolean
@@ -120,6 +147,14 @@ class AppPrefs(context: Context) {
         get() = sp.getString("anniversaries", "") ?: ""
         set(v) { sp.edit().putString("anniversaries", v).apply() }
 
+    /**
+     * 桌面组件固定展示的纪念日 id；空串 / null 表示自动选择最近即将到来的纪念日。
+     * 对应 core/Anniversaries.kt 的 selectForWidget(list, pinnedAnnivId, from)。
+     */
+    var pinnedAnnivId: String
+        get() = sp.getString("pinned_anniv", "") ?: ""
+        set(v) { sp.edit().putString("pinned_anniv", v).apply() }
+
     // ---------- 节假日数据包 ----------
 
     /** 已导入的手动数据包；无或损坏时返回 null */
@@ -176,7 +211,8 @@ class AppPrefs(context: Context) {
                     day = o.optInt("day", 1),
                     year = if (o.has("year") && !o.isNull("year")) o.optInt("year") else null,
                     leap = o.optBoolean("leap", false),
-                    remind = o.optBoolean("remind", true)
+                    remind = o.optBoolean("remind", true),
+                    onWidget = o.optBoolean("onWidget", false)
                 )
             }
         } catch (e: Exception) { emptyList() }
@@ -194,6 +230,7 @@ class AppPrefs(context: Context) {
             if (a.year != null) o.put("year", a.year)
             o.put("leap", a.leap)
             o.put("remind", a.remind)
+            o.put("onWidget", a.onWidget)
             arr.put(o)
         }
         anniversariesJson = arr.toString()

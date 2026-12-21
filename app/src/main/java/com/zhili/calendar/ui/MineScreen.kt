@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,29 +45,38 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhili.calendar.BuildConfig
+import com.zhili.calendar.core.AnnivWidgetState
 import com.zhili.calendar.core.Anniversaries
 import com.zhili.calendar.core.Anniversary
-import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.HolidayPack
 import com.zhili.calendar.core.Holidays
 import com.zhili.calendar.core.Palettes
+import com.zhili.calendar.core.SeniorLevel
 import com.zhili.calendar.core.Update
 import com.zhili.calendar.core.UpdateInfo
+import com.zhili.calendar.core.seniorSubtitle
 import com.zhili.calendar.data.HolidayUpdater
 import com.zhili.calendar.data.UpdateManager
+import com.zhili.calendar.remind.DigestScheduler
 import com.zhili.calendar.remind.Reminders
 import com.zhili.calendar.share.PosterRenderer
+import com.zhili.calendar.widget.AnniversaryWidgetProvider
 import com.zhili.calendar.widget.DialWidgetProvider
 import com.zhili.calendar.widget.MonthWidgetProvider
+import com.zhili.calendar.widget.TermWidgetProvider
 import com.zhili.calendar.widget.TodayWidgetProvider
+import com.zhili.calendar.widget.WeekWidgetProvider
+import com.zhili.calendar.widget.WidgetRenderer
 import com.zhili.calendar.wallpaper.ShichenWallpaperService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,7 +98,7 @@ private fun themeOrbBrush(id: String): Brush {
 }
 
 @Composable
-fun MineScreen(state: AppState, now: LocalDateTime) {
+fun MineScreen(state: AppState) {
     val c = LocalZh.current
     val ctx = LocalContext.current
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -98,6 +108,16 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
         } else {
             state.applyRemindersOn(false)
             state.say("未授予通知权限，提醒无法弹出通知")
+        }
+    }
+    val digestPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            state.applyDigestOn(true)
+            DigestScheduler.previewNow(ctx)
+            state.say("每日宜忌早报已开启 · 每天 08:00")
+        } else {
+            state.applyDigestOn(false)
+            state.say("未授予通知权限，早报无法弹出通知")
         }
     }
 
@@ -144,9 +164,28 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
             }
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-            SettingRow("大字号（长辈模式）", "整体字号放大 1.2 倍") {
-                ZhSwitch(state.senior) { state.applySenior(it) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("长辈模式", fontSize = 14.sp, color = c.text, fontWeight = FontWeight.Medium)
+                    Text(seniorSubtitle(state.seniorLevel), fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(top = 1.dp))
+                }
             }
+            Spacer(Modifier.height(6.dp))
+            Segmented(
+                listOf("标准", "大字", "特大"),
+                when (state.seniorLevel) {
+                    SeniorLevel.STANDARD -> 0
+                    SeniorLevel.LARGE -> 1
+                    SeniorLevel.XLARGE -> 2
+                },
+                Modifier.fillMaxWidth()
+            ) { idx ->
+                val level = SeniorLevel.entries[idx]
+                state.applySenior(level)
+                state.say("已切换为${level.label}字号")
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
             SettingRow("周起始日") {
                 Segmented(listOf("周一", "周日"), if (state.weekStart == 1) 0 else 1) {
                     state.applyWeekStart(if (it == 0) 1 else 0)
@@ -182,7 +221,7 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
 
         SectionLabel("提醒与纪念日")
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-            SettingRow("本地提醒", "调休上班、节气、纪念日到点本地通知") {
+            SettingRow("本地提醒", "节假日、节气与纪念日提醒") {
                 ZhSwitch(state.remindersOn) { v ->
                     if (v) {
                         if (Reminders.canNotify(ctx)) {
@@ -198,51 +237,106 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
                 }
             }
             if (state.remindersOn) {
-                SettingRow("调休上班提醒", "调休前一天 20:00 与当天 07:30") {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+                SettingRow("调休上班提醒", "放假前提醒周末补班") {
                     ZhSwitch(state.remindWork) { state.applyRemindWork(it) }
                 }
-                SettingRow("节气提醒", "每个节气当天 09:00") {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+                SettingRow("节气提醒", "交节当天提醒") {
                     ZhSwitch(state.remindTerm) { state.applyRemindTerm(it) }
                 }
-                SettingRow("纪念日提醒", "农历生日 / 纪念日当天 09:00") {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+                SettingRow("纪念日提醒", "生日与纪念日当天提醒") {
                     ZhSwitch(state.remindAnniv) { state.applyRemindAnniv(it) }
                 }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { state.subPage = "anniversary" }.padding(vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("农历生日与纪念日", fontSize = 14.sp, color = c.text, fontWeight = FontWeight.Medium)
-                    Text(
-                        if (state.anniversaries.isEmpty()) "还没有添加，支持公历 / 农历每年重复" else "已添加 ${state.anniversaries.size} 个",
-                        fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(top = 1.dp)
-                    )
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+                SettingRow("每日宜忌早报", "每天 08:00 推送今日宜忌（默认关闭）") {
+                    ZhSwitch(state.digestOn) { v ->
+                        if (v) {
+                            if (Reminders.canNotify(ctx)) {
+                                state.applyDigestOn(true)
+                                DigestScheduler.previewNow(ctx)
+                                state.say("每日宜忌早报已开启 · 每天 08:00")
+                            } else {
+                                digestPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        } else {
+                            state.applyDigestOn(false)
+                            state.say("已关闭每日宜忌早报")
+                        }
+                    }
                 }
-                Text("›", fontSize = 16.sp, color = c.muted)
+            } else {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { state.subPage = "anniversary" }.padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("农历生日与纪念日", fontSize = 14.sp, color = c.text, fontWeight = FontWeight.Medium)
+                        Text(
+                            if (state.anniversaries.isEmpty()) "开启本地提醒后可收到当日提醒" else "已添加 ${state.anniversaries.size} 个",
+                            fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(top = 1.dp)
+                        )
+                    }
+                    Text("›", fontSize = 16.sp, color = c.muted)
+                }
+            }
+        }
+        if (state.remindersOn) {
+            ZhCard(Modifier.fillMaxWidth().padding(top = 8.dp), padding = 4.dp) {
+                MoreRow("农历生日与纪念日", "已添加 ${state.anniversaries.size} 个 · 可设为桌面组件") {
+                    state.subPage = "anniversary"
+                }
             }
         }
 
-        SectionLabel("桌面小组件")
-        Row(Modifier.fillMaxWidth()) {
-            WidgetCard(Modifier.weight(1f), "今日", "2×2", "农历 · 时辰 · 经络") {
-                pinWidget(ctx, TodayWidgetProvider::class.java, state)
+        SectionLabel("工具")
+        ZhCard(Modifier.fillMaxWidth(), padding = 4.dp) {
+            MoreRow("择吉日", "按事项筛选未来 30 / 90 / 180 天吉日") { state.subPage = "auspicious" }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+            MoreRow("日期工具", "公农历互转 · 日期间隔 · 日期推算 · 节气倒数") { state.subPage = "tools" }
+        }
+
+        SectionLabel("桌面小组件", "点击卡片发起添加")
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetCard(Modifier.weight(1f), "今日", "2×2", "农历、当前时辰与当令经络养生宜忌") {
+                    pinWidget(ctx, TodayWidgetProvider::class.java, state)
+                }
+                WidgetCard(Modifier.weight(1f), "月历", "4×5", "整月农历、节气与休班标记") {
+                    pinWidget(ctx, MonthWidgetProvider::class.java, state)
+                }
             }
-            Spacer(Modifier.width(8.dp))
-            WidgetCard(Modifier.weight(1f), "月历", "4×5", "整月一眼看完") {
-                pinWidget(ctx, MonthWidgetProvider::class.java, state)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetCard(Modifier.weight(1f), "时辰", "2×2", "大字时间与当令经络养生") {
+                    pinWidget(ctx, DialWidgetProvider::class.java, state)
+                }
+                WidgetCard(Modifier.weight(1f), "纪念日", "2×2", "倒数 / 正计时 / 今天") {
+                    pinWidget(ctx, AnniversaryWidgetProvider::class.java, state)
+                }
             }
-            Spacer(Modifier.width(8.dp))
-            WidgetCard(Modifier.weight(1f), "时辰", "2×2", "时间 · 时辰 · 养生") {
-                pinWidget(ctx, DialWidgetProvider::class.java, state)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetCard(Modifier.weight(1f), "周历", "4×2", "一周七天农历、节气与假日倒数") {
+                    pinWidget(ctx, WeekWidgetProvider::class.java, state)
+                }
+                WidgetCard(Modifier.weight(1f), "节气", "4×2", "下一节气倒数与三候") {
+                    pinWidget(ctx, TermWidgetProvider::class.java, state)
+                }
             }
         }
-        Text("点按卡片可一键添加到桌面；若系统未弹出确认，请长按桌面空白处（或双指捏合）→ 小部件 → 全部 / 安卓小部件 → 知历。约每 30 分钟自动刷新，打开应用时立即刷新。", fontSize = 10.5.sp, color = c.muted, modifier = Modifier.padding(start = 4.dp, top = 6.dp), lineHeight = 16.sp)
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.CenterEnd) {
+            Text(
+                "全部组件与 HyperOS 添加方法 ›",
+                fontSize = 11.sp,
+                color = c.accentB,
+                modifier = Modifier.clickable { state.subPage = "widgets" }
+            )
+        }
 
         SectionLabel("更多")
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-            MoreRow("桌面小组件", "一键添加今日 / 月历 / 时辰到桌面") { state.subPage = "widgets" }
+            MoreRow("桌面小组件", "今日 / 月历 / 时辰 / 纪念日 / 周历 / 节气 6 款组件") { state.subPage = "widgets" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
             MoreRow("节假日数据", "自动更新 · ${holidayYearsLabel(state.holidayYears.keys)}") { state.subPage = "datapack" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
@@ -340,6 +434,11 @@ fun SubPageHost(state: AppState, now: LocalDateTime) {
         "datapack" -> "节假日数据"
         "privacy" -> "隐私与权限"
         "about" -> "关于知历"
+        "auspicious" -> "择吉日"
+        "tools" -> "日期工具"
+        "term" -> "节气详情"
+        "festival" -> "节日详情"
+        "knowledge" -> "时辰养生知识库"
         else -> ""
     }
     Column(Modifier.fillMaxSize()) {
@@ -361,6 +460,11 @@ fun SubPageHost(state: AppState, now: LocalDateTime) {
             "datapack" -> DataPackPage(state)
             "privacy" -> PrivacyPage()
             "about" -> AboutPage()
+            "auspicious" -> AuspiciousScreen(state)
+            "tools" -> DateToolsScreen(state)
+            "term" -> TermDetailScreen(state)
+            "festival" -> FestivalDetailScreen(state)
+            "knowledge" -> KnowledgeScreen(state)
         }
     }
 }
@@ -368,26 +472,56 @@ fun SubPageHost(state: AppState, now: LocalDateTime) {
 @Composable
 private fun AnniversaryPage(state: AppState, now: LocalDateTime) {
     val c = LocalZh.current
+    val ctx = LocalContext.current
     val today = now.toLocalDate()
-    val sorted = remember(state.anniversaries, state.selected) {
-        state.anniversaries.map { it to Anniversaries.next(it, today) }.sortedBy { Dates.key(it.second) }
+    val density = ctx.resources.displayMetrics.density
+    val preview = remember(state.anniversaries, state.prefs.pinnedAnnivId, now) {
+        WidgetRenderer.renderAnniversary(ctx, state.prefs, 150, 150, density, now)
     }
+    val pinned = state.anniversaries.firstOrNull { it.id == state.prefs.pinnedAnnivId }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(4.dp))
-        ZhButton("＋ 添加纪念日", Modifier.fillMaxWidth()) { state.openAnnivEditor(null) }
-        Spacer(Modifier.height(10.dp))
+        // 顶部 2×2 桌面组件预览（与桌面组件同一渲染管线）
+        ZhCard(Modifier.fillMaxWidth(), padding = 14.dp, borderColor = c.accentLine) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("桌面组件预览 · 2×2", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.text)
+                    Text("同一时间只展示 1 个纪念日", fontSize = 10.sp, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+                }
+                Pill(pinned?.title ?: "未选择", c.accent, filled = true)
+            }
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                Image(preview.asImageBitmap(), contentDescription = "纪念日组件预览", modifier = Modifier.size(168.dp))
+            }
+            Text(
+                "倒数：距离下一次还有 N 天 · 正计时：单次纪念日已过去 N 天 · 今天：就是今天",
+                fontSize = 10.sp, color = c.muted, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                lineHeight = 15.sp
+            )
+        }
+
+        SectionLabel("我的纪念日", "已添加 ${state.anniversaries.size} 个")
         if (state.anniversaries.isEmpty()) {
             ZhCard(Modifier.fillMaxWidth(), padding = 18.dp) {
                 Text("还没有农历生日或纪念日", fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "添加后会在列表中显示倒数天数；开启本地提醒后，当天 09:00 会收到通知。支持农历（含闰月）与公历每年重复；农历三十在小月自动顺延到廿九，闰月生日在无该闰月的年份按平月同日。",
+                    "添加后会在组件中显示倒数 / 正计时；开启本地提醒后，当天 09:00 会收到通知。支持农历（含闰月）与公历每年重复；农历三十在小月自动顺延到廿九，闰月生日在无该闰月的年份按平月同日。",
                     fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp
                 )
             }
         } else {
-            sorted.forEach { (a, nextDate) ->
-                val days = Dates.diffDays(Dates.key(today), Dates.key(nextDate))
+            state.anniversaries.forEach { a ->
+                val st = Anniversaries.stateFor(a, today)
+                val statusText = when (st.mode) {
+                    AnnivWidgetState.Mode.TODAY -> "就是今天"
+                    AnnivWidgetState.Mode.COUNTDOWN -> "还有 ${st.days} 天"
+                    AnnivWidgetState.Mode.ELAPSED -> "已 ${st.days} 天"
+                    AnnivWidgetState.Mode.EMPTY -> ""
+                }
+                val on = state.prefs.pinnedAnnivId == a.id
                 val kindText = if (a.kind == "lunar") "农历" + (if (a.leap) "闰月" else "") else "公历"
                 ZhCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { state.openAnnivEditor(a) }, padding = 13.dp, radius = 16.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -396,6 +530,10 @@ private fun AnniversaryPage(state: AppState, now: LocalDateTime) {
                                 Text(a.title, fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                                 Spacer(Modifier.width(6.dp))
                                 Pill(kindText, c.accent)
+                                if (statusText.isNotEmpty()) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Pill(statusText, if (st.mode == AnnivWidgetState.Mode.TODAY) c.accent else c.accent2)
+                                }
                                 if (a.remind) {
                                     Spacer(Modifier.width(4.dp))
                                     Pill("提醒", c.accent2)
@@ -403,21 +541,38 @@ private fun AnniversaryPage(state: AppState, now: LocalDateTime) {
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                "${if (a.kind == "lunar") "农历" else "公历"}每年 ${a.month} 月 ${a.day} 日 · 下一次 ${nextDate.year}年${nextDate.monthValue}月${nextDate.dayOfMonth}日",
+                                "${if (a.kind == "lunar") "农历" else "公历"}每年 ${a.month} 月 ${a.day} 日 · ${st.dateLabel}",
                                 fontSize = 11.sp, color = c.text2
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(if (days == 0L) "今天" else "$days", fontFamily = Serif, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.accent)
-                            Text(if (days == 0L) "纪念日" else "天后", fontSize = 9.5.sp, color = c.muted)
-                        }
+                        Pill(
+                            if (on) "桌面展示中" else "设为桌面",
+                            if (on) c.accent else c.muted,
+                            filled = on,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable {
+                                    state.pinAnniversary(a.id)
+                                    state.say("已设为纪念日组件内容：${a.title}")
+                                }
+                        )
                     }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("农历生日每年换算为公历日期显示；同一天有多个纪念日时会分别提醒。", fontSize = 10.5.sp, color = c.muted, lineHeight = 16.sp)
+        ZhButton("＋ 添加纪念日", Modifier.fillMaxWidth()) { state.openAnnivEditor(null) }
+
+        Spacer(Modifier.height(12.dp))
+        ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+            Text("桌面展示规则", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            WidgetStep("在纪念日编辑弹窗中开启「设为桌面组件」，即可指定该纪念日显示在 2×2 组件上。")
+            WidgetStep("若没有指定，组件自动展示最近一个即将到来的纪念日；没有任何纪念日时显示「点击添加」空态。")
+            WidgetStep("组件每 30 分钟自动刷新；修改或删除纪念日后立即刷新。")
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("农历纪念日按农历月日匹配每年对应公历日期；传统历法换算均在本地完成。", fontSize = 10.5.sp, color = c.muted, lineHeight = 16.sp)
         Spacer(Modifier.height(14.dp))
     }
 }
@@ -459,6 +614,7 @@ fun AnnivEditorDialog(state: AppState) {
     var dayText by remember(editing) { mutableStateOf((editing?.day ?: 1).toString()) }
     var leap by remember(editing) { mutableStateOf(editing?.leap ?: false) }
     var remind by remember(editing) { mutableStateOf(editing?.remind ?: true) }
+    var onWidget by remember(editing) { mutableStateOf(editing?.onWidget ?: false) }
     var error by remember(editing) { mutableStateOf("") }
 
     AlertDialog(
@@ -485,6 +641,9 @@ fun AnnivEditorDialog(state: AppState) {
                 }
                 SettingRow("当天提醒", "开启本地提醒后 09:00 通知") {
                     ZhSwitch(remind) { remind = it }
+                }
+                SettingRow("设为桌面组件", "开启后该纪念日显示在 2×2 桌面组件上") {
+                    ZhSwitch(onWidget) { onWidget = it }
                 }
                 if (error.isNotEmpty()) {
                     Text(error, color = c.holiday, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
@@ -513,10 +672,16 @@ fun AnnivEditorDialog(state: AppState) {
                         val item = Anniversary(
                             id = editing?.id ?: UUID.randomUUID().toString(),
                             title = t, kind = if (lunar) "lunar" else "solar", month = m, day = d,
-                            year = editing?.year, leap = lunar && leap, remind = remind
+                            year = editing?.year, leap = lunar && leap, remind = remind,
+                            onWidget = onWidget
                         )
                         val list = if (editing == null) state.anniversaries + item else state.anniversaries.map { if (it.id == editing.id) item else it }
                         state.saveAnniv(list)
+                        if (onWidget) {
+                            state.pinAnniversary(item.id)
+                        } else if (editing != null && state.prefs.pinnedAnnivId == editing.id) {
+                            state.prefs.pinnedAnnivId = ""
+                        }
                         state.annivDialogOpen = false
                         state.say("已保存「$t」")
                     }
@@ -708,7 +873,6 @@ private fun InfoBlock(title: String, body: String) {
 
 @Composable
 private fun PrivacyPage() {
-    val c = LocalZh.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(4.dp))
         InfoBlock(
@@ -905,37 +1069,82 @@ private fun formatUpdateTime(ms: Long): String {
 private fun WidgetsPage(state: AppState) {
     val c = LocalZh.current
     val ctx = LocalContext.current
+    val pinnedName = state.anniversaries.firstOrNull { it.id == state.prefs.pinnedAnnivId }?.title ?: "未选择"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(4.dp))
-        InfoBlock(
-            "添加到桌面",
-            "点按下方「添加到桌面」，系统会弹出确认框，确认后即可放到桌面。\n\n若一键添加没有反应，请使用系统入口：长按桌面空白处（或双指捏合）→ 小部件 → 全部 / 安卓小部件 → 知历，选择对应小组件。\n\nHyperOS / MIUI 提示：部分版本的小部件中心只展示可下载的小部件，安卓标准小部件入口在「全部 → 安卓小部件」。若列表暂时没有知历，请重启手机或清除「系统桌面」缓存后再查看。"
-        )
-        WidgetPinCard("知历 · 今日", "2×2", "农历大字、干支、当前时辰与当令经络宜忌", TodayWidgetProvider::class.java, state)
-        WidgetPinCard("知历 · 月历", "4×5", "整月日历：农历、节气、休 / 班角标", MonthWidgetProvider::class.java, state)
-        WidgetPinCard("知历 · 时辰", "2×2", "大字时间、当前时辰与当令经络、当令养生宜忌", DialWidgetProvider::class.java, state)
-        InfoBlock(
-            "刷新与点击",
-            "小组件约每 30 分钟由系统刷新一次；打开知历、修改主题或显示开关后立即刷新。点按小组件会直接打开知历对应页面。"
+        ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+            Text(
+                "6 款小组件均可直接添加到桌面，跟随应用主题与显示设置；数据全部本地生成，无需联网。",
+                fontSize = 12.sp, color = c.text2, lineHeight = 19.sp
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetCard(Modifier.weight(1f), "今日", "2×2", "农历日期、当前时辰与当令经络养生宜忌") {
+                    pinWidget(ctx, TodayWidgetProvider::class.java, state)
+                }
+                WidgetCard(Modifier.weight(1f), "月历", "4×5", "整月日历，标注农历、节气与休班") {
+                    pinWidget(ctx, MonthWidgetProvider::class.java, state)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetCard(Modifier.weight(1f), "时辰", "2×2", "原生大字时间，实时走时，配当令经络宜忌") {
+                    pinWidget(ctx, DialWidgetProvider::class.java, state)
+                }
+                WidgetCard(Modifier.weight(1f), "纪念日", "2×2", "倒数 / 正计时 / 今天三种状态，点按直达纪念日") {
+                    pinWidget(ctx, AnniversaryWidgetProvider::class.java, state)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetCard(Modifier.weight(1f), "周历", "4×2", "一周七天，今天高亮，底部显示下一假期倒数") {
+                    pinWidget(ctx, WeekWidgetProvider::class.java, state)
+                }
+                WidgetCard(Modifier.weight(1f), "节气", "4×2", "下一节气与倒计时，底部展示三候") {
+                    pinWidget(ctx, TermWidgetProvider::class.java, state)
+                }
+            }
+        }
+
+        SectionLabel("纪念日组件内容")
+        ZhCard(
+            Modifier.fillMaxWidth().clickable { state.subPage = "anniversary" },
+            padding = 14.dp
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("当前展示：$pinnedName", fontSize = 12.sp, color = c.text, fontWeight = FontWeight.Medium)
+                    Text(
+                        "可在纪念日子页切换，或设为正计时 / 今天状态",
+                        fontSize = 10.sp, color = c.muted, modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                Text("›", fontSize = 16.sp, color = c.muted)
+            }
+        }
+
+        SectionLabel("HyperOS / 小米手机添加方法")
+        ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+            WidgetStep("在桌面空白处双指捏合，或长按桌面空白处")
+            WidgetStep("点击底部「添加小部件」→ 搜索或找到「知历」")
+            WidgetStep("选择尺寸后拖到桌面；若列表没有，先在「我的 → 桌面小组件」点一次对应卡片")
+            WidgetStep("部分 HyperOS 版本需在桌面设置中开启「小部件推荐」")
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "小组件每 30 分钟自动刷新，跨天或修改纪念日/主题后打开知历会立即刷新。",
+            fontSize = 10.5.sp, color = c.muted, lineHeight = 16.sp
         )
         Spacer(Modifier.height(14.dp))
     }
 }
 
 @Composable
-private fun WidgetPinCard(title: String, size: String, desc: String, provider: Class<*>, state: AppState) {
+private fun WidgetStep(text: String) {
     val c = LocalZh.current
-    val ctx = LocalContext.current
-    ZhCard(Modifier.fillMaxWidth().padding(vertical = 4.dp), padding = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.text)
-                Text(size, fontSize = 10.5.sp, color = c.accentB, modifier = Modifier.padding(top = 1.dp))
-                Text(desc, fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(top = 3.dp), lineHeight = 16.sp)
-            }
-            Spacer(Modifier.width(10.dp))
-            ZhButton("添加到桌面") { pinWidget(ctx, provider, state) }
-        }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+        Text("·", fontSize = 13.sp, color = c.accent, modifier = Modifier.padding(end = 6.dp))
+        Text(text, fontSize = 11.5.sp, color = c.text2, lineHeight = 18.sp, modifier = Modifier.weight(1f))
     }
 }
 
@@ -952,7 +1161,7 @@ private fun AboutPage() {
         }
         InfoBlock(
             "功能一览",
-            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、当令养生宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。\n\nV1.5.1：桌面小组件宜忌改为当前时辰当令经络的养生建议（如午时心经当令「宜小憩养心、忌剧烈运动」）；修复 APK 文件头校验错误导致下载完成后误报失败、无法调起系统安装器的问题，完善下载失败原因提示与安装 URI 授权传递。"
+            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、当令养生宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。\n\nV1.5.1：桌面小组件宜忌改为当前时辰当令经络的养生建议（如午时心经当令「宜小憩养心、忌剧烈运动」）；修复 APK 文件头校验错误导致下载完成后误报失败、无法调起系统安装器的问题，完善下载失败原因提示与安装 URI 授权传递。\n\nV1.6：宜忌词条白话释义与十二时辰吉凶；新增择吉日、日期工具（公农历互转 / 日期间隔 / 日期推算 / 节气倒数）；24 节气与 11 个传统节日内容扩展、十二时辰养生知识库、每日宜忌早报（默认关闭）；长辈模式升级标准 / 大字 / 特大三档；新增纪念日 2×2、周历 4×2、节气 4×2 三款桌面组件。"
         )
         InfoBlock(
             "数据来源",

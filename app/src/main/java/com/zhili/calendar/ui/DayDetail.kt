@@ -2,8 +2,11 @@ package com.zhili.calendar.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,12 +21,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,13 +43,15 @@ import com.zhili.calendar.core.Anniversaries
 import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.Holidays
 import com.zhili.calendar.core.LunarEngine
+import com.zhili.calendar.core.TermGlossary
+import com.zhili.calendar.core.TimeLuck
 import com.zhili.calendar.share.PosterRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DayDetailSheet(state: AppState, now: LocalDateTime) {
     val c = LocalZh.current
@@ -80,12 +89,12 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 var any = false
                 if (info.jieQi.isNotEmpty()) {
-                    Pill("节气 · ${info.jieQi}", c.accent)
+                    CulturePill("节气 · ${info.jieQi} ›", c.accent) { state.openCulture("term", info.jieQi) }
                     Spacer(Modifier.width(6.dp))
                     any = true
                 }
-                info.festivals.forEach {
-                    Pill(it, c.accent)
+                info.festivals.forEach { fest ->
+                    CulturePill("$fest ›", c.accent) { state.openCulture("fest", fest) }
                     Spacer(Modifier.width(6.dp))
                     any = true
                 }
@@ -120,7 +129,8 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
             Text("${info.yearGz}年 · ${info.monthGz}月 · ${info.dayGz}日 · 属${info.zodiac}", fontSize = 12.sp, color = c.muted)
 
             Spacer(Modifier.height(14.dp))
-            // 宜忌
+            // 宜忌：词条可点小胶囊，原位展开白话释义（同时只展开一个）
+            var expandedTerm by remember { mutableStateOf<Pair<String, String>?>(null) }
             ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                     Column(Modifier.weight(1f)) {
@@ -130,7 +140,19 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
                             Text("今日所宜", fontSize = 11.sp, color = c.muted)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(info.yi.joinToString("  "), fontSize = 13.sp, color = c.text, lineHeight = 20.sp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            info.yi.forEach { term ->
+                                val on = expandedTerm == "yi" to term
+                                TermChip(term, c.accent, on) {
+                                    expandedTerm = if (on) null else "yi" to term
+                                }
+                            }
+                            if (info.yi.isEmpty()) Text("无", fontSize = 11.sp, color = c.muted)
+                        }
+                        ExplainPanel("yi", expandedTerm, c.accent)
                     }
                     Box(Modifier.padding(horizontal = 10.dp).width(1.dp).fillMaxHeight().background(c.hairline))
                     Column(Modifier.weight(1f)) {
@@ -140,7 +162,19 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
                             Text("今日所忌", fontSize = 11.sp, color = c.muted)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(info.ji.joinToString("  "), fontSize = 13.sp, color = c.text, lineHeight = 20.sp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            info.ji.forEach { term ->
+                                val on = expandedTerm == "ji" to term
+                                TermChip(term, c.holiday, on) {
+                                    expandedTerm = if (on) null else "ji" to term
+                                }
+                            }
+                            if (info.ji.isEmpty()) Text("无", fontSize = 11.sp, color = c.muted)
+                        }
+                        ExplainPanel("ji", expandedTerm, c.holiday)
                     }
                 }
             }
@@ -153,7 +187,11 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
             val prevDate = Dates.parse(prev.date)
             val toNext = Dates.diffDays(info.key, next.date)
             val fromPrev = Dates.diffDays(prev.date, info.key)
-            ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+            ZhCard(
+                Modifier.fillMaxWidth(),
+                onClick = { state.openCulture("term", if (info.jieQi.isNotEmpty()) info.jieQi else next.name) },
+                padding = 14.dp
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (info.jieQi.isNotEmpty()) "今日节气" else "下一节气", fontSize = 10.5.sp, color = c.muted)
@@ -209,6 +247,80 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
                 Text("彭祖百忌", fontSize = 10.5.sp, color = c.muted)
                 Spacer(Modifier.height(3.dp))
                 Text("${info.pengZuGan}　${info.pengZuZhi}", fontSize = 12.5.sp, color = c.text2, lineHeight = 19.sp)
+            }
+
+            Spacer(Modifier.height(10.dp))
+            // 十二时辰吉凶
+            val times = remember(state.selected) { TimeLuck.of(info) }
+            val goodCount = TimeLuck.goodCount(times)
+            var expandedTime by remember { mutableStateOf<Int?>(null) }
+            ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("十二时辰吉凶", fontSize = 13.sp, color = c.text, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text("吉时 $goodCount 个 · 点时辰看详解", fontSize = 10.5.sp, color = c.muted)
+                }
+                Spacer(Modifier.height(10.dp))
+                times.chunked(6).forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        row.forEach { t ->
+                            val on = expandedTime == t.branchIndex
+                            val luckColor = if (t.isGood) c.accent else c.holiday
+                            Box(
+                                Modifier.weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (on) c.accentSoft else Color.Transparent)
+                                    .border(1.dp, if (on) c.accentLine else c.hairline, RoundedCornerShape(12.dp))
+                                    .clickable { expandedTime = if (on) null else t.branchIndex }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("${t.zhi}时", fontFamily = Serif, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = luckColor)
+                                    Text(t.range, fontSize = 9.5.sp, color = c.muted, modifier = Modifier.padding(top = 1.dp))
+                                    Text(t.luckLabel, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = luckColor, modifier = Modifier.padding(top = 1.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                expandedTime?.let { idx ->
+                    val t = times[idx]
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(c.text.copy(alpha = 0.04f))
+                            .padding(10.dp)
+                    ) {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${t.zhi}时 · ${t.range}", fontFamily = Serif, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                                Spacer(Modifier.weight(1f))
+                                Pill(t.luckLabel, if (t.isGood) c.accent else c.holiday)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text("值神 ${t.god}（${t.godType}） · 冲${t.chong} 煞${t.sha}", fontSize = 11.sp, color = c.text2)
+                            Spacer(Modifier.height(5.dp))
+                            Row {
+                                Text("宜", fontSize = 11.sp, color = c.accent, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 1.5.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (t.yi.isEmpty()) "无" else t.yi.joinToString(" · "), fontSize = 12.5.sp, color = c.text, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Row {
+                                Text("忌", fontSize = 11.sp, color = c.holiday, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 1.5.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (t.ji.isEmpty()) "无" else t.ji.joinToString(" · "), fontSize = 12.5.sp, color = c.text, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text("传统黄历时辰吉凶，仅供参考。", fontSize = 10.sp, color = c.muted)
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -311,5 +423,70 @@ private fun CircleBadge(text: String, color: Color) {
         contentAlignment = Alignment.Center
     ) {
         Text(text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = color)
+    }
+}
+
+/** 宜忌词条小胶囊：圆角 8dp、hairline 边、text α .04 底；选中态 accentSoft + accentLine */
+@Composable
+private fun TermChip(term: String, color: Color, on: Boolean, onClick: () -> Unit) {
+    val c = LocalZh.current
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(if (on) c.accentSoft else c.text.copy(alpha = 0.04f))
+            .border(1.dp, if (on) c.accentLine else c.hairline, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(term, fontSize = 11.5.sp, color = color, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/** 词条白话释义面板：徽章「宜/忌」+ 词条 + 白话解释 + 今日提示一句 */
+@Composable
+private fun ExplainPanel(type: String, selected: Pair<String, String>?, accent: Color) {
+    if (selected == null || selected.first != type) return
+    val c = LocalZh.current
+    val ex = TermGlossary.explain(type, selected.second)
+    Spacer(Modifier.height(8.dp))
+    Box(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(accent.copy(alpha = 0.07f))
+            .padding(10.dp)
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(22.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(if (type == "yi") "宜" else "忌", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accent)
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(ex.term, fontFamily = Serif, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = accent)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(ex.explain, fontSize = 12.5.sp, color = c.text2, lineHeight = 19.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(ex.tip, fontSize = 11.sp, color = c.muted, lineHeight = 16.sp)
+        }
+    }
+}
+
+/** 节气 / 节日可点胶囊（详情抽屉头部） */
+@Composable
+private fun CulturePill(text: String, color: Color, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(color.copy(alpha = 0.10f))
+            .border(1.dp, color.copy(alpha = 0.45f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) {
+        Text(text, color = color, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }

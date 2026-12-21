@@ -130,15 +130,20 @@ fun SettingRow(title: String, sub: String? = null, trailing: @Composable () -> U
 }
 
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+fun SectionLabel(text: String, sub: String? = null, modifier: Modifier = Modifier) {
     val c = LocalZh.current
-    Text(
-        text,
-        color = c.muted,
-        fontSize = 11.sp,
-        letterSpacing = 1.sp,
-        modifier = modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp)
-    )
+    Row(modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            color = c.muted,
+            fontSize = 11.sp,
+            letterSpacing = 1.sp
+        )
+        if (sub != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(sub, color = c.muted.copy(alpha = 0.7f), fontSize = 10.sp)
+        }
+    }
 }
 
 @Composable

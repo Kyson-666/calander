@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zhili.calendar.core.CultureContent
 import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.HolidayItem
 import com.zhili.calendar.core.Holidays
@@ -196,7 +197,10 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
                 val shape = RoundedCornerShape(12.dp)
                 var m = Modifier.width(74.dp).clip(shape).background(if (isNow) c.accentSoft else c.panel.copy(alpha = 0.45f))
                 m = m.border(1.dp, if (isNow) c.accentLine else c.hairline, shape)
-                Column(m.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    m.clickable { state.openCulture("term", t.name) }.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(t.name, fontFamily = Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (isNow) c.accentB else c.text)
                     Spacer(Modifier.height(2.dp))
                     Text(fmtMD(t.date), fontSize = 10.sp, color = c.muted)
@@ -205,6 +209,29 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
                         Spacer(Modifier.height(3.dp))
                         Text(if (isNow) "当前" else "下一", fontSize = 8.5.sp, color = c.accent, fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        SectionLabel("传统节日")
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CultureContent.FEST_ORDER.forEach { name ->
+                val sub = CultureContent.festivalSub(name) ?: ""
+                val shape = RoundedCornerShape(12.dp)
+                var m = Modifier.width(74.dp).clip(shape).background(c.panel.copy(alpha = 0.45f))
+                m = m.border(1.dp, c.hairline, shape)
+                Column(
+                    m.clickable { state.openCulture("fest", name) }.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(name, fontFamily = Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                    Spacer(Modifier.height(2.dp))
+                    Text(sub, fontSize = 9.5.sp, color = c.muted, maxLines = 1)
+                    Text("习俗 ›", fontSize = 9.sp, color = c.accentB, modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }

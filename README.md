@@ -5,7 +5,7 @@
 界面视觉、交互设计与十二时辰表盘均为原创设计。
 
 - 包名：`com.zhili.calendar`
-- 版本：**1.5.1（versionCode 6）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
+- 版本：**1.6.0（versionCode 7）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
 - 技术栈：Kotlin 1.9.22 · Jetpack Compose（BOM 2024.02.02，Material3）· AGP 8.2.1 / Gradle 8.2.1 · JDK 17
 - 零广告：不集成任何广告 / 统计 / 推送 SDK，没有账号与内购；仅申请 `INTERNET` 权限用于自动获取公开的法定节假日数据，不上传任何个人数据
 
@@ -20,7 +20,7 @@
 | 假日页 | 下一个法定假日倒计时、年份切换（内置 2026 / 2027，自动更新后续年份）、每个假期卡片（天数、起止、调休上班日、放假中状态）、24 节气时间轴（当前 / 下一）、数据来源脚注；点假期卡跳到日历 |
 | 时辰页 | 12 等分圆盘（当前时辰高亮 + 进度弧、可点击扇区；时辰大字与经络小字沿扇区中线旋转排布，下半圈自动翻转保持正向可读）、表盘中心时间与当令经络、下一时辰倒计时、十二时辰列表、时辰知识卡抽屉（简介、三条养护提示、宜 / 忌） |
 | 外观 | 五套主题：自动 / 墨夜 / 青瓷 / 朱砂 / 素笺；「自动」按 9 个时刻节点在 8 组时段色板间做 smoothstep 插值（墨夜→破晓→晨曦→上午→正午→午后→黄昏→入夜→墨夜） |
-| 长辈模式 | 整体字号（sp）放大 1.2 倍 |
+| 长辈模式 | 整体字号放大；V1.6 起升级为标准 / 大字 / 特大三档（1.0× / 1.2× / 1.4×） |
 | 离线历法 | 农历 / 节气 / 干支 / 黄历（宜忌、神煞、方位、九星、月相物候）全年份本地计算，无需联网 |
 
 ### V1.1（P1）增强版
@@ -69,6 +69,20 @@
 - **修复下载完成后无法调起安装器**：`UpdateManager.downloadApk` 的 APK 文件头校验误将读取到的第二字节 `0x4B` 与 `0x50` 比较，导致下载与校验均成功后仍恒判「不是有效的 APK」并提示下载失败；现改为读取前两字节并完整校验 ZIP / APK 魔数 `PK`（`0x50 0x4B`）与文件大小，复用已下载安装包前也执行同样校验
 - **安装授权与错误提示完善**：安装 Intent 增加 `ClipData`，确保 HyperOS 等国产 ROM 的系统安装器能获得 `FileProvider` 的临时读取授权；下载失败时区分网络异常与文件大小 / 摘要 / 文件头校验、HTTP 错误，并在更新卡片内展示具体原因，不再一律提示「请检查网络」
 
+### V1.6（P6 实用黄历与内容扩展）
+
+- **宜忌白话释义**：日期详情中的宜 / 忌词条改为可点小胶囊，点击后在同卡片原位展开白话解释与今日提示，再点收起；内置 60+ 常用词条释义并带兜底文案
+- **十二时辰吉凶**：日期详情新增 6×2 时辰宫格，展示吉时数量、值神、冲煞与宜忌，点击原位展开详解
+- **择吉日**：按嫁娶 / 搬家 / 开业 / 出行 / 装修 / 签约 / 祈福 / 安床 8 类事项筛选未来 30 / 90 / 180 天吉日，结果卡直达当日黄历
+- **日期工具**：公农历双向互转（闰月 / 大小月校验）、日期间隔（含首不含尾，按节假日与调休计算工作日）、日期推算（0–9999 天与快捷步长）、节气倒数（三候与接下来节日）
+- **纪念日 2×2 桌面组件**：倒数 / 就是今天 / 单次已过正计时状态，支持指定展示项，无数据时为空态；可从纪念日子页设为桌面
+- **节气与节日内容扩展**：24 节气全量补充三候、习俗、饮食建议与养生提示；新增 11 个传统节日内容页（假日页、日期详情、日期工具多入口）
+- **十二时辰养生知识库**：12 经络 + 8 篇专题共 20 篇，支持空格分词搜索、分类筛选、卡片内展开阅读与相关时辰跳转
+- **每日宜忌早报**：我的页可开启每天 08:00 的今日宜忌本地通知，默认关闭，独立于既有 24 条提醒计划
+- **长辈模式三档**：标准 / 大字 / 特大（1.0× / 1.2× / 1.4×），旧「大字号」偏好自动迁移
+- **桌面组件扩充**：新增「知历 · 周历」4×2 与「知历 · 节气」4×2，全部 6 款组件统一刷新与入口引导
+- **明确不做**：完整数据备份 / 恢复、锁屏、负一屏
+
 ### 明确不做
 
 开屏 / 信息流广告、资讯 / 社区、账号云同步、会员内购、定位 / 通讯录权限；不收集、不上传个人数据。
@@ -110,7 +124,15 @@ app/src/main/java/com/zhili/calendar/
 │   ├── Update.kt                版本号比较、GitHub Release JSON 解析、更新说明整理
 │   ├── Shichen.kt               十二时辰数据、indexOf、已过 / 剩余秒、倒计时格式化
 │   ├── Palette.kt               11 组色板、自动主题 9 节点插值
-│   └── Anniversaries.kt         农历 / 公历纪念日下一次日期（夹取与闰月回退）
+│   ├── Anniversaries.kt         农历 / 公历纪念日下一次日期（夹取与闰月回退）与组件展示状态
+│   ├── TermGlossary.kt          宜忌词条白话释义与兜底
+│   ├── TimeLuck.kt              十二时辰吉凶、值神、冲煞与宜忌
+│   ├── Auspicious.kt            择吉日事项筛选与评分排序
+│   ├── DateTools.kt             公农历互转、日期间隔、日期推算、节气倒数
+│   ├── CultureContent.kt        24 节气与 11 个传统节日内容
+│   ├── KnowledgeBase.kt         时辰养生知识库 20 篇
+│   ├── SeniorMode.kt            长辈模式三档倍率与偏好迁移
+│   └── Digest.kt                每日宜忌早报触发计算与文案
 ├── data/
 │   ├── AppPrefs.kt              SharedPreferences：主题、显示开关、提醒、自动更新缓存与状态、手动数据、纪念日、版本检查状态
 │   ├── HolidayUpdater.kt        多源下载、合并、状态记录、JobScheduler 周期任务（HolidaySyncJobService）
@@ -120,22 +142,27 @@ app/src/main/java/com/zhili/calendar/
 │   ├── Theme.kt                 Palette → ZhColors
 │   ├── Widgets.kt               卡片、胶囊、开关、分段控件、设置行、Tab 图标（Canvas 自绘，与原型 SVG 对齐）
 │   ├── CalendarScreen.kt        日历页（月 / 周视图、时辰条、摘要卡、小卡）
-│   ├── DayDetail.kt             日期详情抽屉（黄历宜忌、神煞、吉神凶煞、诸神方位、九星、日签分享）
+│   ├── DayDetail.kt             日期详情抽屉（黄历宜忌与白话释义、十二时辰吉凶、神煞、诸神方位、九星、日签分享）
 │   ├── ShichenScreen.kt         时辰圆盘（Canvas + TextMeasurer，时辰与经络文字沿扇区旋转排布）、列表、知识卡抽屉
-│   ├── HolidayScreen.kt         假日页
-│   └── MineScreen.kt            我的页、纪念日子页 / 编辑器、节假日数据页（自动更新状态 + 手动备用）、隐私页、关于页
+│   ├── HolidayScreen.kt         假日页（节气与传统节日内容入口）
+│   ├── AuspiciousScreen.kt      择吉日子页
+│   ├── DateToolsScreen.kt       日期工具子页
+│   ├── TermDetailScreen.kt      节气详情页
+│   ├── FestivalDetailScreen.kt  节日详情页
+│   ├── KnowledgeScreen.kt       时辰养生知识库
+│   └── MineScreen.kt            我的页、纪念日子页 / 编辑器、节假日数据页（自动更新状态 + 手动备用）、桌面小组件页、隐私页、关于页
 ├── gfx/Gfx.kt                   android.graphics 公共绘制（文字 / 圆角 / 胶囊 / 圆盘，表盘标签同样旋转排布）
-├── widget/                      三款 AppWidget（BaseWidgetProvider + WidgetUpdater）与 WidgetRenderer
+├── widget/                      六款 AppWidget（今日 / 月历 / 时辰 / 纪念日 / 周历 / 节气）与 WidgetRenderer
 ├── wallpaper/ShichenWallpaperService.kt   时辰表盘动态壁纸
 ├── share/PosterRenderer.kt      日签长图渲染与系统分享
-└── remind/Reminders.kt          提醒计划、AlarmManager 调度、通知、开机重排；Chime.kt 提示音
+└── remind/                      提醒计划、AlarmManager 调度、通知、开机重排；Chime.kt 提示音；DigestScheduler.kt 每日宜忌早报
 
 app/src/test/java/com/zhili/calendar/
-├── core/*Test.kt                67 个纯 JVM 测试（历法 / 时辰 / 节假日 / 节假日同步 / 版本更新 / 色板 / 纪念日 / 日期网格）
-└── AndroidLayerTest.kt          12 个 Robolectric 测试（偏好持久化、自动/手动数据合并优先级、提醒计划、日签与小组件渲染、时辰组件实时时钟布局、APK 文件头校验与安装 Intent 授权）
+├── core/*Test.kt                137 个纯 JVM 测试（历法 / 时辰 / 节假日 / 节假日同步 / 版本更新 / 色板 / 纪念日与组件状态 / 日期网格 / 宜忌释义 / 时辰吉凶 / 择吉 / 节气节日内容 / 知识库 / 长辈模式 / 早报 / 日期工具）
+└── AndroidLayerTest.kt 等      33 个 Robolectric 测试（AndroidLayerTest、DigestReminderTest、WidgetV16Test、data/SeniorPrefsTest；偏好持久化、自动/手动数据合并优先级、提醒计划、日签与小组件渲染、时辰组件实时时钟布局、APK 文件头校验与安装 Intent 授权、早报调度与纪念日/周历/节气组件）
 app/src/test/resources/          holiday-cn 2026 / 2027 样例 JSON（用于校验转换结果与内置数据一致）
 app/src/main/res/layout/widget_shichen_live.xml 时辰 2×2 实时时钟布局（背景位图 + 原生 TextClock）
-app/src/main/res/drawable-nodpi/ 三款桌面小组件的预览图（widget_preview_*.png）
+app/src/main/res/drawable-nodpi/ 六款桌面小组件的预览图（widget_preview_*.png）
 ```
 
 ## 构建与测试

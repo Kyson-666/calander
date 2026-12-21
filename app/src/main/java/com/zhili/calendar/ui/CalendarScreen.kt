@@ -82,6 +82,17 @@ fun CalendarScreen(state: AppState, now: LocalDateTime) {
             Spacer(Modifier.width(6.dp))
             NavArrow("›") { state.shift(1) }
             Spacer(Modifier.weight(1f))
+            Text(
+                "择吉 ›",
+                fontSize = 13.sp,
+                color = c.accentB,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { state.subPage = "auspicious" }
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+            )
+            Spacer(Modifier.width(8.dp))
             Segmented(listOf("月", "周"), if (state.viewMode == "month") 0 else 1) {
                 state.applyViewMode(if (it == 0) "month" else "week")
             }

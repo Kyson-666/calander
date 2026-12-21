@@ -201,6 +201,17 @@ fun ShichenScreen(state: AppState, now: LocalDateTime) {
             Text("十二时辰", fontFamily = Serif, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = c.text)
             Spacer(Modifier.width(8.dp))
             Text("十二经纳子法 · 传统文化", fontSize = 11.sp, color = c.text2, modifier = Modifier.padding(bottom = 3.dp))
+            Spacer(Modifier.weight(1f))
+            Text(
+                "知识库 ›",
+                fontSize = 13.sp,
+                color = c.accentB,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { state.openKnowledge("") }
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+            )
         }
         Spacer(Modifier.height(2.dp))
         ShichenDial(state, now, Modifier.fillMaxWidth().padding(horizontal = 10.dp))
@@ -215,6 +226,21 @@ fun ShichenScreen(state: AppState, now: LocalDateTime) {
                     Text("距${next.branch}时还有", fontSize = 10.sp, color = c.muted)
                     Text(ShichenData.fmtCountdown(remain), fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = c.accentB, modifier = Modifier.padding(top = 1.dp))
                 }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        ZhCard(
+            Modifier.fillMaxWidth(),
+            onClick = { state.openKnowledge("") },
+            padding = 12.dp,
+            radius = 16.dp
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("查找时辰养生知识", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.text)
+                    Text("心经 · 失眠 · 养心 · 食疗 · 十二经络", fontSize = 10.sp, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+                }
+                Text("›", fontSize = 15.sp, color = c.muted)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -335,6 +361,8 @@ fun ShichenSheet(state: AppState, now: LocalDateTime) {
                 }
             }
             Spacer(Modifier.height(12.dp))
+            ZhButton("查看相关养生知识 ›", Modifier.fillMaxWidth(), filled = false) { state.openKnowledge(sc.meridian) }
+            Spacer(Modifier.height(10.dp))
             Text("传统中医养生文化展示，不构成医疗建议。身体不适请及时就医。", fontSize = 10.5.sp, color = c.muted, lineHeight = 16.sp)
         }
     }

@@ -6,6 +6,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import com.zhili.calendar.core.Anniversaries
+import com.zhili.calendar.core.AnnivWidgetState
+import com.zhili.calendar.core.CultureContent
 import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.Holidays
 import com.zhili.calendar.core.LunarEngine
@@ -272,6 +275,260 @@ object WidgetRenderer {
         canvas.drawText(fit(cur.yi, pLine, lineW), lineX, Gfx.centerBaseY(pLine, rowY1), pLine)
         canvas.drawText("忌", tagX, Gfx.centerBaseY(pTagJi, rowY2), pTagJi)
         canvas.drawText(fit(cur.ji, pLine, lineW), lineX, Gfx.centerBaseY(pLine, rowY2), pLine)
+        return bmp
+    }
+
+    /**
+     * 纪念日 2×2 组件：每年倒数 / 当天「就是今天」/ 单次已过正计时 / 空态。
+     * 展示选择与状态规则见 core/Anniversaries.kt 的 selectForWidget / stateFor。
+     */
+    fun renderAnniversary(
+        ctx: Context,
+        prefs: AppPrefs,
+        wDp: Int,
+        hDp: Int,
+        density: Float,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Bitmap {
+        val W = (wDp * density).toInt().coerceAtLeast(60)
+        val H = (hDp * density).toInt().coerceAtLeast(60)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val today = now.toLocalDate()
+        val palette = currentPalette(prefs, now)
+        val w = W.toFloat()
+        val h = H.toFloat()
+        base(canvas, w, h, density, palette)
+
+        val u = minOf(w, h) / 180f
+        val margin = 14f * u
+        val text = Gfx.color(palette.text)
+        val text2 = Gfx.color(palette.text2)
+        val muted = Gfx.color(palette.muted)
+        val accent = Gfx.color(palette.accent)
+        val accentB = Gfx.color(palette.accentB)
+
+        val state = Anniversaries.selectForWidget(prefs.loadAnniversaries(), prefs.pinnedAnnivId, today)
+
+        canvas.drawText("知历 · 纪念日", margin, 0.12f * h, Gfx.textPaint(muted, 10.5f * u, Gfx.sans(true)))
+        val modeText = when (state.mode) {
+            AnnivWidgetState.Mode.TODAY -> "今天"
+            AnnivWidgetState.Mode.COUNTDOWN -> "倒数"
+            AnnivWidgetState.Mode.ELAPSED -> "正计时"
+            AnnivWidgetState.Mode.EMPTY -> ""
+        }
+        if (modeText.isNotEmpty()) {
+            canvas.drawText(modeText, w - margin, 0.12f * h, Gfx.textPaint(accent, 10.5f * u, Gfx.sans(true), Paint.Align.RIGHT))
+        }
+
+        if (state.isEmpty) {
+            val pEmpty = Gfx.textPaint(text, 13.5f * u, Gfx.serif(true), Paint.Align.CENTER)
+            canvas.drawText("还没有纪念日", w / 2f, Gfx.centerBaseY(pEmpty, 0.46f * h), pEmpty)
+            val pAdd = Gfx.textPaint(muted, 10f * u, Gfx.sans(false), Paint.Align.CENTER)
+            canvas.drawText("点击添加", w / 2f, Gfx.centerBaseY(pAdd, 0.64f * h), pAdd)
+            return bmp
+        }
+
+        when (state.mode) {
+            AnnivWidgetState.Mode.TODAY -> {
+                val pTitle = Gfx.textPaint(text, 21f * u, Gfx.serif(true), Paint.Align.CENTER)
+                canvas.drawText(fit(state.title, pTitle, w - margin * 2), w / 2f, Gfx.centerBaseY(pTitle, 0.34f * h), pTitle)
+                val pWish = Gfx.textPaint(accentB, 11f * u, Gfx.sans(false), Paint.Align.CENTER)
+                canvas.drawText(fit(state.wish, pWish, w - margin * 2), w / 2f, Gfx.centerBaseY(pWish, 0.54f * h), pWish)
+                val pDt = Gfx.textPaint(muted, 9.5f * u, Gfx.sans(false), Paint.Align.CENTER)
+                canvas.drawText(fit(state.dateLabel, pDt, w - margin * 2), w / 2f, Gfx.centerBaseY(pDt, 0.72f * h), pDt)
+            }
+            AnnivWidgetState.Mode.COUNTDOWN, AnnivWidgetState.Mode.ELAPSED -> {
+                val pLabel = Gfx.textPaint(muted, 11f * u, Gfx.sans(true))
+                val pNum = Gfx.textPaint(text, 34f * u, Gfx.serif(true))
+                val pUnit = Gfx.textPaint(text2, 13f * u, Gfx.sans(true))
+                val num = "${state.days}"
+                val unit = "天"
+                val gap = 3f * u
+                val total = pLabel.measureText(state.label) + 6f * u + pNum.measureText(num) + gap + pUnit.measureText(unit)
+                var x = w / 2f - total / 2f
+                val rowY = 0.38f * h
+                canvas.drawText(state.label, x, Gfx.centerBaseY(pLabel, rowY), pLabel)
+                x += pLabel.measureText(state.label) + 6f * u
+                canvas.drawText(num, x, Gfx.centerBaseY(pNum, rowY), pNum)
+                x += pNum.measureText(num) + gap
+                canvas.drawText(unit, x, Gfx.centerBaseY(pUnit, rowY), pUnit)
+
+                val pName = Gfx.textPaint(text, 13f * u, Gfx.sans(true), Paint.Align.CENTER)
+                canvas.drawText(fit(state.title, pName, w - margin * 2), w / 2f, Gfx.centerBaseY(pName, 0.62f * h), pName)
+                val pDt = Gfx.textPaint(muted, 9.5f * u, Gfx.sans(false), Paint.Align.CENTER)
+                canvas.drawText(fit(state.dateLabel, pDt, w - margin * 2), w / 2f, Gfx.centerBaseY(pDt, 0.80f * h), pDt)
+            }
+            AnnivWidgetState.Mode.EMPTY -> Unit
+        }
+        return bmp
+    }
+
+    /**
+     * 周历 4×2 组件：本周七日（遵循 weekStart）、农历 / 节气 / 节日小字、休 / 班角标、今天高亮、底部下一假期。
+     */
+    fun renderWeek(
+        ctx: Context,
+        prefs: AppPrefs,
+        wDp: Int,
+        hDp: Int,
+        density: Float,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Bitmap {
+        val W = (wDp * density).toInt().coerceAtLeast(80)
+        val H = (hDp * density).toInt().coerceAtLeast(80)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val today = now.toLocalDate()
+        val todayKey = Dates.key(today)
+        val palette = currentPalette(prefs, now)
+        val w = W.toFloat()
+        val h = H.toFloat()
+        base(canvas, w, h, density, palette)
+
+        val u = minOf(w / 230f, h / 200f)
+        val margin = 12f * u
+        val accent = Gfx.color(palette.accent)
+        val accentB = Gfx.color(palette.accentB)
+        val text = Gfx.color(palette.text)
+        val muted = Gfx.color(palette.muted)
+        val holidayColor = Gfx.color(if (palette.light) "C0392B" else "E2604A")
+        val workColor = Gfx.color(if (palette.light) "6B7280" else "8C93A3")
+
+        val pHead = Gfx.textPaint(text, 14f * u, Gfx.serif(true))
+        canvas.drawText("知历 · 周历", margin, Gfx.centerBaseY(pHead, 0.10f * h), pHead)
+        val pMonth = Gfx.textPaint(muted, 10f * u, Gfx.sans(false), Paint.Align.RIGHT)
+        canvas.drawText("${today.year}年${today.monthValue}月", w - margin, Gfx.centerBaseY(pMonth, 0.10f * h), pMonth)
+
+        val labels = Dates.weekdays(prefs.weekStart)
+        val cells = Dates.weekCells(today, prefs.weekStart)
+        val marks = Holidays.marks(prefs.holidayYears().values)
+        val colW = (w - margin * 2) / 7f
+        val pWeek = Gfx.textPaint(muted, 8.5f * u, Gfx.sans(false), Paint.Align.CENTER)
+        val pNum = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER; textSize = 11.5f * u; typeface = Gfx.serif(true)
+        }
+        val pSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER; textSize = 6.6f * u; typeface = Gfx.sans(false)
+        }
+        val pTag = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER; textSize = 6f * u; typeface = Gfx.sans(true)
+        }
+        val accentSoft = Gfx.color(palette.accent, 36)
+        val accentLine = Gfx.color(palette.accent, 120)
+
+        val gridTop = 0.18f * h
+        val rowH = (h - gridTop - 0.16f * h)
+        cells.forEachIndexed { i, cell ->
+            val cx = margin + colW * (i + 0.5f)
+            val isToday = cell.key == todayKey
+            val l = margin + colW * i + 1.5f * u
+            val r = margin + colW * (i + 1) - 1.5f * u
+            if (isToday) {
+                Gfx.roundRect(canvas, l, gridTop, r, gridTop + rowH, 9f * u, accentSoft, accentLine, 1.2f * u)
+            }
+            canvas.drawText(labels[i], cx, Gfx.centerBaseY(pWeek, gridTop + rowH * 0.18f), pWeek)
+            pNum.color = if (isToday) accentB else text
+            canvas.drawText("${cell.date.dayOfMonth}", cx, Gfx.centerBaseY(pNum, gridTop + rowH * 0.46f), pNum)
+            val ci = LunarEngine.day(cell.key)
+            val sub = when {
+                ci.kind == "fest" -> ci.sub
+                ci.kind == "term" -> if (prefs.showTerm) ci.sub else if (prefs.showLunar) ci.lunarDayCn else ""
+                else -> if (prefs.showLunar) ci.sub else ""
+            }
+            if (sub.isNotEmpty()) {
+                pSub.color = if (ci.kind == "term" || ci.kind == "fest") accent else muted
+                canvas.drawText(fit(sub, pSub, colW - 2f * u), cx, Gfx.centerBaseY(pSub, gridTop + rowH * 0.74f), pSub)
+            }
+            if (prefs.showBadge) {
+                marks[cell.key]?.let { mk ->
+                    pTag.color = if (mk.type == "rest") holidayColor else workColor
+                    canvas.drawText(if (mk.type == "rest") "休" else "班", cx + colW * 0.30f, gridTop + rowH * 0.10f, pTag)
+                }
+            }
+        }
+
+        val occ = Holidays.next(todayKey, prefs.holidayYears().values)
+        val bottom = when {
+            occ == null -> ""
+            occ.current -> "假期进行中 · ${occ.item.name}"
+            else -> "下一假期 ${occ.item.name} · 还有 ${occ.inDays} 天"
+        }
+        if (bottom.isNotEmpty()) {
+            val pBottom = Gfx.textPaint(Gfx.color(palette.accentB), 9.5f * u, Gfx.sans(true))
+            canvas.drawText(fit(bottom, pBottom, w - margin * 2), margin, 0.93f * h, pBottom)
+        }
+        return bmp
+    }
+
+    /**
+     * 节气 4×2 组件：下一节气（当天交节则显示今日节气）名称、交节日期时刻、倒计时天数、三候候名。
+     */
+    fun renderTerm(
+        ctx: Context,
+        prefs: AppPrefs,
+        wDp: Int,
+        hDp: Int,
+        density: Float,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Bitmap {
+        val W = (wDp * density).toInt().coerceAtLeast(80)
+        val H = (hDp * density).toInt().coerceAtLeast(80)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val today = now.toLocalDate()
+        val todayKey = Dates.key(today)
+        val palette = currentPalette(prefs, now)
+        val w = W.toFloat()
+        val h = H.toFloat()
+        base(canvas, w, h, density, palette)
+
+        val u = minOf(w / 230f, h / 200f)
+        val margin = 14f * u
+        val text = Gfx.color(palette.text)
+        val text2 = Gfx.color(palette.text2)
+        val muted = Gfx.color(palette.muted)
+        val accentB = Gfx.color(palette.accentB)
+
+        val info = LunarEngine.day(todayKey)
+        val todayTerm = if (info.jieQi.isNotEmpty()) info.prevTerm else null
+        val term = todayTerm ?: info.nextTerm
+        val isToday = todayTerm != null
+        val days = if (isToday) 0L else Dates.diffDays(todayKey, term.date)
+        val td = Dates.parse(term.date)
+        val hou = CultureContent.termByName(term.name)?.hou?.map { it.name }.orEmpty()
+
+        // 顶部行
+        val pHead = Gfx.textPaint(text, 14f * u, Gfx.serif(true))
+        canvas.drawText("知历 · 节气", margin, Gfx.centerBaseY(pHead, 0.11f * h), pHead)
+        val pMeta = Gfx.textPaint(muted, 10f * u, Gfx.sans(false), Paint.Align.RIGHT)
+        val meta = if (isToday) "今日 · ${info.lunarMonthCn}${info.lunarDayCn}" else "下一节气"
+        canvas.drawText(meta, w - margin, Gfx.centerBaseY(pMeta, 0.11f * h), pMeta)
+
+        // 左侧：标签 + 节气名 + 交节时刻
+        val pLabel = Gfx.textPaint(muted, 9.5f * u, Gfx.sans(true))
+        canvas.drawText(if (isToday) "今日节气" else "下一节气", margin, 0.30f * h, pLabel)
+        val pName = Gfx.textPaint(accentB, 27f * u, Gfx.serif(true))
+        canvas.drawText(term.name, margin, Gfx.centerBaseY(pName, 0.52f * h), pName)
+        val pWhen = Gfx.textPaint(text2, 10f * u, Gfx.sans(false))
+        val whenText = if (isToday) "今日 ${term.time} 交节" else "${td.monthValue}月${td.dayOfMonth}日 ${term.time} 交节"
+        canvas.drawText(fit(whenText, pWhen, w * 0.62f), margin, Gfx.centerBaseY(pWhen, 0.72f * h), pWhen)
+
+        // 右侧：倒计时（数字在上，单位在下，右对齐）
+        val pCdNum = Gfx.textPaint(text, 25f * u, Gfx.serif(true), Paint.Align.RIGHT)
+        val pCdUnit = Gfx.textPaint(muted, 10f * u, Gfx.sans(true), Paint.Align.RIGHT)
+        if (isToday) {
+            canvas.drawText("今日", w - margin, Gfx.centerBaseY(pCdNum, 0.46f * h), pCdNum)
+        } else {
+            canvas.drawText("$days", w - margin, Gfx.centerBaseY(pCdNum, 0.44f * h), pCdNum)
+            canvas.drawText("天后", w - margin, Gfx.centerBaseY(pCdUnit, 0.66f * h), pCdUnit)
+        }
+
+        // 底部：三候
+        if (hou.isNotEmpty()) {
+            val pHou = Gfx.textPaint(muted, 9.5f * u, Gfx.sans(false))
+            canvas.drawText(fit("三候 · ${hou.joinToString(" / ")}", pHou, w - margin * 2), margin, 0.90f * h, pHou)
+        }
         return bmp
     }
 }

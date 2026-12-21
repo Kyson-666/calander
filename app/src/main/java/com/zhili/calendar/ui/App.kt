@@ -58,13 +58,17 @@ import com.zhili.calendar.core.Anniversary
 import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.HolidayYear
 import com.zhili.calendar.core.Palettes
+import com.zhili.calendar.core.SeniorLevel
 import com.zhili.calendar.core.ShichenData
 import com.zhili.calendar.core.Update
 import com.zhili.calendar.core.UpdateInfo
+import com.zhili.calendar.core.codeFor
+import com.zhili.calendar.core.fontScaleFor
 import com.zhili.calendar.data.AppPrefs
 import com.zhili.calendar.data.HolidayUpdater
 import com.zhili.calendar.data.UpdateManager
 import com.zhili.calendar.remind.Chime
+import com.zhili.calendar.remind.DigestScheduler
 import com.zhili.calendar.remind.Reminders
 import com.zhili.calendar.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
@@ -86,14 +90,22 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
     var sheet by mutableStateOf("")
     var shichenSheetIdx by mutableIntStateOf(-1)
     var subPage by mutableStateOf("")
+    // 节气 / 节日详情子页参数：cultureType = "term" | "fest"，cultureName 为节气 / 节日名
+    var cultureType by mutableStateOf("term")
+    var cultureName by mutableStateOf("")
+    // 知识库子页内部状态（搜索词、分类、展开的文章）
+    var knowledgeQuery by mutableStateOf("")
+    var kCategory by mutableStateOf("全部")
+    var articleId by mutableStateOf("")
     var theme by mutableStateOf(prefs.theme)
-    var senior by mutableStateOf(prefs.senior)
+    var seniorLevel by mutableStateOf(SeniorLevel.fromCode(prefs.seniorLevelCode))
     var weekStart by mutableIntStateOf(prefs.weekStart)
     var flags by mutableStateOf(DisplayFlags(prefs.showLunar, prefs.showTerm, prefs.showBadge, prefs.showSeconds, prefs.showTips))
     var remindersOn by mutableStateOf(prefs.remindersOn)
     var remindWork by mutableStateOf(prefs.remindWork)
     var remindTerm by mutableStateOf(prefs.remindTerm)
     var remindAnniv by mutableStateOf(prefs.remindAnniversary)
+    var digestOn by mutableStateOf(prefs.digestOn)
     var soundOn by mutableStateOf(prefs.soundOn)
     var holidayYears by mutableStateOf<Map<Int, HolidayYear>>(prefs.holidayYears())
     var holidayYear by mutableIntStateOf(today().year)
@@ -150,6 +162,44 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
 
     fun goToday() = select(LocalDate.now())
 
+    /** 打开某日详情抽屉（切回日历 Tab），清空子页 */
+    fun openDayDetail(key: String) {
+        select(Dates.parse(key))
+        tab = "calendar"
+        subPage = ""
+        sheet = "detail"
+    }
+
+    /** 进入节气 / 节日详情子页；保留原详情抽屉状态（返回时回到原抽屉） */
+    fun openCulture(type: String, name: String) {
+        cultureType = type
+        cultureName = name
+        subPage = if (type == "term") "term" else "festival"
+    }
+
+    /** 子页返回：清空子页，抽屉保持原状 */
+    fun backFromSub() {
+        subPage = ""
+    }
+
+    /** 进入知识库子页，可携带经络关键词自动搜索 */
+    fun openKnowledge(query: String) {
+        knowledgeQuery = query
+        kCategory = "全部"
+        articleId = ""
+        sheet = ""
+        subPage = "knowledge"
+    }
+
+    /** 从知识库文章跳回对应时辰：关闭子页并打开时辰详情抽屉 */
+    fun openShichenForMeridian(meridian: String) {
+        val idx = ShichenData.LIST.indexOfFirst { it.meridian == meridian }
+        shichenSheetIdx = if (idx >= 0) idx else 0
+        tab = "shichen"
+        subPage = ""
+        sheet = "shichen"
+    }
+
     fun applyViewMode(m: String) {
         viewMode = m
         if (m == "week") {
@@ -165,10 +215,17 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
         WidgetUpdater.updateAll(ctx)
     }
 
-    fun applySenior(v: Boolean) {
-        senior = v
-        prefs.senior = v
+    /** 切换长辈模式档位（标准 / 大字 / 特大），立即落盘并刷新全部桌面组件。 */
+    fun applySenior(level: SeniorLevel) {
+        seniorLevel = level
+        prefs.seniorLevelCode = codeFor(level)
         WidgetUpdater.updateAll(ctx)
+    }
+
+    /** 每日宜忌早报开关：开启落盘并排 08:00 闹钟，关闭取消闹钟并落盘 false。 */
+    fun applyDigestOn(v: Boolean) {
+        digestOn = v
+        if (v) DigestScheduler.enable(ctx) else DigestScheduler.disable(ctx)
     }
 
     fun applyWeekStart(v: Int) {
@@ -189,7 +246,13 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
     fun applyRemindersOn(v: Boolean) {
         remindersOn = v
         prefs.remindersOn = v
-        if (v) Reminders.reschedule(ctx) else Reminders.cancelAll(ctx)
+        if (v) {
+            Reminders.reschedule(ctx)
+        } else {
+            Reminders.cancelAll(ctx)
+            // 本地提醒关闭时联动关闭每日宜忌早报，避免遗留 08:00 闹钟
+            if (digestOn) applyDigestOn(false)
+        }
     }
 
     fun applyRemindWork(v: Boolean) {
@@ -220,9 +283,22 @@ class AppState(val ctx: Context, val prefs: AppPrefs) {
     }
 
     fun saveAnniv(list: List<Anniversary>) {
+        // 删除被 pinned 的纪念日时清空 pinnedAnnivId，避免指向失效项
+        val removed = anniversaries.filter { old -> list.none { it.id == old.id } }
+        if (removed.any { it.id == prefs.pinnedAnnivId }) prefs.pinnedAnnivId = ""
         anniversaries = list
         prefs.saveAnniversaries(list)
         if (remindersOn) Reminders.reschedule(ctx)
+        WidgetUpdater.updateAll(ctx)
+    }
+
+    /** 将指定纪念日设为 2×2 桌面组件展示项；同一时间仅一个，其余 onWidget 标记同步清除。 */
+    fun pinAnniversary(id: String) {
+        prefs.pinnedAnnivId = id
+        val list = anniversaries.map { it.copy(onWidget = it.id == id) }
+        anniversaries = list
+        prefs.saveAnniversaries(list)
+        WidgetUpdater.updateAll(ctx)
     }
 
     fun refreshHolidaySync() {
@@ -312,11 +388,21 @@ fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>
     val state = remember { AppState(ctx, prefs) }
     val reqValue = tabRequest?.value ?: ""
     LaunchedEffect(reqValue) {
-        val tab = reqValue.substringBefore("|")
-        if (tab.isNotEmpty()) {
-            state.tab = tab
+        // 编码格式 "$tab|$sub|$nonce"；sub 非空时进入对应子页；sub == "detail" 直达今日详情抽屉
+        val parts = reqValue.split("|", limit = 3)
+        val tab = parts.getOrElse(0) { "" }
+        val sub = parts.getOrElse(1) { "" }
+        if (tab.isEmpty()) return@LaunchedEffect
+        if (sub == "detail") {
+            state.tab = "calendar"
             state.subPage = ""
             state.sheet = ""
+            state.select(LocalDate.now())
+            state.sheet = "detail"
+        } else {
+            state.tab = tab
+            state.sheet = ""
+            state.subPage = sub
         }
     }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -348,6 +434,10 @@ fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>
             delay(if (ms in 50..1000) ms else 500)
         }
     }
+    // 打开 App 时刷新全部 6 款桌面组件（纪念日 / 主题 / 显示设置可能已变化）
+    LaunchedEffect(Unit) {
+        WidgetUpdater.updateAll(ctx)
+    }
 
     val minutesNow = now.hour * 60 + now.minute
     val palette = remember(state.theme, minutesNow) { Palettes.forTheme(state.theme, minutesNow / 60.0) }
@@ -378,7 +468,7 @@ fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>
     }
 
     val baseDensity = LocalDensity.current
-    val fontScale = if (state.senior) 1.2f else 1f
+    val fontScale = fontScaleFor(state.seniorLevel).toFloat()
     CompositionLocalProvider(
         LocalZh provides colors,
         LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * fontScale)
@@ -389,8 +479,9 @@ fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>
         ) {
             BackHandler(enabled = state.sheet.isNotEmpty() || state.subPage.isNotEmpty() || state.tab != "calendar") {
                 when {
-                    state.sheet.isNotEmpty() -> state.sheet = ""
+                    // 子页优先：从详情抽屉进入节气/节日详情时，返回回到原抽屉状态
                     state.subPage.isNotEmpty() -> state.subPage = ""
+                    state.sheet.isNotEmpty() -> state.sheet = ""
                     else -> state.tab = "calendar"
                 }
             }
@@ -406,7 +497,7 @@ fun ZhiLiApp(prefs: AppPrefs, tabRequest: androidx.compose.runtime.State<String>
                             state.tab == "calendar" -> CalendarScreen(state, now)
                             state.tab == "shichen" -> ShichenScreen(state, now)
                             state.tab == "holiday" -> HolidayScreen(state, now)
-                            else -> MineScreen(state, now)
+                            else -> MineScreen(state)
                         }
                     }
                     BottomBar(state)
@@ -440,6 +531,7 @@ private fun BottomBar(state: AppState) {
                             indication = null
                         ) {
                             state.subPage = ""
+                            state.sheet = ""
                             state.tab = id
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,

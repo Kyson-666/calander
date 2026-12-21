@@ -167,7 +167,11 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> Reminders.reschedule(context)
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                Reminders.reschedule(context)
+                // 早报独立重排：开启则按新时间 / 时区重算下一次 08:00，关闭时不排
+                DigestScheduler.reschedule(context)
+            }
         }
     }
 }

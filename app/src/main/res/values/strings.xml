@@ -9,4 +9,10 @@
     <string name="widget_month_desc">整月日历：农历、节气、休 / 班角标（4×5）</string>
     <string name="widget_dial_label">知历 · 时辰</string>
     <string name="widget_dial_desc">大字时间、当前时辰与当令经络、当令养生宜忌（2×2）</string>
+    <string name="widget_anniv_label">知历 · 纪念日</string>
+    <string name="widget_anniv_desc">每年 / 单次纪念日倒数、正计时与今日提醒（2×2）</string>
+    <string name="widget_week_label">知历 · 周历</string>
+    <string name="widget_week_desc">本周七日：农历、节气、休 / 班角标与下一假期（4×2）</string>
+    <string name="widget_term_label">知历 · 节气</string>
+    <string name="widget_term_desc">下一节气交节时刻、倒计时与三候（4×2）</string>
 </resources>
