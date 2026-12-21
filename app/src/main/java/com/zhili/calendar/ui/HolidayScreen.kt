@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.zhili.calendar.ui
 
 import androidx.compose.foundation.background
@@ -7,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,7 +85,7 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
         }
         Spacer(Modifier.height(10.dp))
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             yearList.forEach { y ->
                 val on = y == selYear
                 val shape = RoundedCornerShape(50)
@@ -150,12 +153,10 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(item.name, fontFamily = Serif, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = c.text)
-                                Spacer(Modifier.width(8.dp))
                                 Pill("${item.days} 天", c.accent)
                                 if (inHoliday) {
-                                    Spacer(Modifier.width(6.dp))
                                     Pill("放假中", c.accent, filled = true)
                                 }
                             }
@@ -163,10 +164,10 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
                             Text(fmtRange(item), fontSize = 12.sp, color = c.text2)
                             if (item.work.isNotEmpty()) {
                                 Spacer(Modifier.height(3.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.Top) {
                                     Pill("班", c.workday, fontSize = 9.sp)
                                     Spacer(Modifier.width(6.dp))
-                                    Text(item.work.joinToString("、") { fmtMDW(it) }, fontSize = 11.sp, color = c.workday)
+                                    Text(item.work.joinToString("、") { fmtMDW(it) }, fontSize = 11.sp, color = c.workday, lineHeight = 15.sp, modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -195,7 +196,7 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
                 val isNow = t.name == todayInfo.prevTerm.name && t.date == todayInfo.prevTerm.date
                 val isNext = t.name == todayInfo.nextTerm.name && t.date == todayInfo.nextTerm.date
                 val shape = RoundedCornerShape(12.dp)
-                var m = Modifier.width(74.dp).clip(shape).background(if (isNow) c.accentSoft else c.panel.copy(alpha = 0.45f))
+                var m = Modifier.width(84.dp).clip(shape).background(if (isNow) c.accentSoft else c.panel.copy(alpha = 0.45f))
                 m = m.border(1.dp, if (isNow) c.accentLine else c.hairline, shape)
                 Column(
                     m.clickable { state.openCulture("term", t.name) }.padding(vertical = 8.dp),
@@ -222,7 +223,7 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
             CultureContent.FEST_ORDER.forEach { name ->
                 val sub = CultureContent.festivalSub(name) ?: ""
                 val shape = RoundedCornerShape(12.dp)
-                var m = Modifier.width(74.dp).clip(shape).background(c.panel.copy(alpha = 0.45f))
+                var m = Modifier.width(84.dp).clip(shape).background(c.panel.copy(alpha = 0.45f))
                 m = m.border(1.dp, c.hairline, shape)
                 Column(
                     m.clickable { state.openCulture("fest", name) }.padding(vertical = 8.dp),
@@ -230,7 +231,7 @@ fun HolidayScreen(state: AppState, now: LocalDateTime) {
                 ) {
                     Text(name, fontFamily = Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                     Spacer(Modifier.height(2.dp))
-                    Text(sub, fontSize = 9.5.sp, color = c.muted, maxLines = 1)
+                    Text(sub, fontSize = 9.5.sp, color = c.muted, lineHeight = 13.sp)
                     Text("习俗 ›", fontSize = 9.sp, color = c.accentB, modifier = Modifier.padding(top = 2.dp))
                 }
             }

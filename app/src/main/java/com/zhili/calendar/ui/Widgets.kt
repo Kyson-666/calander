@@ -63,7 +63,7 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, filled: Bool
     var m = modifier.clip(shape).background(if (filled) color else color.copy(alpha = 0.10f))
     if (!filled) m = m.border(1.dp, color.copy(alpha = 0.45f), shape)
     Box(m.padding(horizontal = 8.dp, vertical = 3.dp)) {
-        Text(text, color = if (filled) c.onAccent else color, fontSize = fontSize, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(text, color = if (filled) c.onAccent else color, fontSize = fontSize, fontWeight = FontWeight.Medium, lineHeight = 14.sp)
     }
 }
 
@@ -86,10 +86,17 @@ fun ZhSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> U
 }
 
 @Composable
-fun Segmented(options: List<String>, selectedIndex: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+fun Segmented(
+    options: List<String>,
+    selectedIndex: Int,
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = false,
+    onSelect: (Int) -> Unit
+) {
     val c = LocalZh.current
     Row(
         modifier
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .clip(RoundedCornerShape(50))
             .background(c.text.copy(alpha = 0.05f))
             .border(1.dp, c.hairline, RoundedCornerShape(50))
@@ -98,17 +105,18 @@ fun Segmented(options: List<String>, selectedIndex: Int, modifier: Modifier = Mo
         options.forEachIndexed { i, label ->
             val on = i == selectedIndex
             Box(
-                Modifier
+                (if (fillWidth) Modifier.weight(1f) else Modifier)
                     .clip(RoundedCornerShape(50))
                     .background(if (on) c.accent else Color.Transparent)
                     .clickable { onSelect(i) }
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
             ) {
                 Text(
                     label,
                     fontSize = 11.sp,
                     color = if (on) c.onAccent else c.text2,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    textAlign = if (fillWidth) TextAlign.Center else TextAlign.Start,
                     maxLines = 1
                 )
             }
@@ -165,8 +173,7 @@ fun ZhButton(
             color = if (filled) c.onAccent.copy(alpha = if (enabled) 1f else 0.7f) else c.accentB,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 1
+            textAlign = TextAlign.Center
         )
     }
 }

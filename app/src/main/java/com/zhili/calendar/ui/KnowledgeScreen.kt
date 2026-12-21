@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.zhili.calendar.ui
 
 import androidx.compose.foundation.background
@@ -156,7 +158,10 @@ private fun ArticleCard(state: AppState, a: Article) {
                 Spacer(Modifier.height(3.dp))
                 Text(a.summary, fontSize = 11.5.sp, color = c.text2, lineHeight = 17.sp)
                 Spacer(Modifier.height(5.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Pill(a.cat, c.accent, fontSize = 9.5.sp)
                     a.tags.take(4).forEach { tag -> Pill(tag, c.muted, fontSize = 9.5.sp) }
                 }

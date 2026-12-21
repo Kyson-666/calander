@@ -5,7 +5,7 @@
 界面视觉、交互设计与十二时辰表盘均为原创设计。
 
 - 包名：`com.zhili.calendar`
-- 版本：**1.6.0（versionCode 7）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
+- 版本：**1.6.1（versionCode 8）**，minSdk 26（Android 8.0），targetSdk / compileSdk 34
 - 技术栈：Kotlin 1.9.22 · Jetpack Compose（BOM 2024.02.02，Material3）· AGP 8.2.1 / Gradle 8.2.1 · JDK 17
 - 零广告：不集成任何广告 / 统计 / 推送 SDK，没有账号与内购；仅申请 `INTERNET` 权限用于自动获取公开的法定节假日数据，不上传任何个人数据
 
@@ -83,6 +83,13 @@
 - **桌面组件扩充**：新增「知历 · 周历」4×2 与「知历 · 节气」4×2，全部 6 款组件统一刷新与入口引导
 - **明确不做**：完整数据备份 / 恢复、锁屏、负一屏
 
+### V1.6.1（展示完整性修订版）
+
+- **宜忌释义完整展示**：日期详情「今日所宜 / 今日所忌」改为上下通栏，词条解释面板整卡宽原位展开，修复长释义被裁切或遮挡的问题
+- **十二时辰吉凶精简**：6×2 格子仅显示时辰与吉凶，不再标注具体时间段；点开详解仍显示时间段、值神、冲煞与宜忌
+- **择吉日列表精简**：结果列表卡不再展示宜忌标签，仅保留日期、农历、节气 / 黄道与值神，修复卡片遮挡；完整宜忌点击进入当日详情查看
+- **全应用卡片防遮挡排查**：卡片内数量不定的标签改为自动换行；知识库标签、日期工具分段、节假日横滑卡、日历摘要与时辰页等长文本允许换行；分段控件区分紧凑与通栏等宽，适配标准 / 大字 / 特大字号
+
 ### 明确不做
 
 开屏 / 信息流广告、资讯 / 社区、账号云同步、会员内购、定位 / 通讯录权限；不收集、不上传个人数据。
@@ -158,7 +165,7 @@ app/src/main/java/com/zhili/calendar/
 └── remind/                      提醒计划、AlarmManager 调度、通知、开机重排；Chime.kt 提示音；DigestScheduler.kt 每日宜忌早报
 
 app/src/test/java/com/zhili/calendar/
-├── core/*Test.kt                137 个纯 JVM 测试（历法 / 时辰 / 节假日 / 节假日同步 / 版本更新 / 色板 / 纪念日与组件状态 / 日期网格 / 宜忌释义 / 时辰吉凶 / 择吉 / 节气节日内容 / 知识库 / 长辈模式 / 早报 / 日期工具）
+├── core/*Test.kt                155 个纯 JVM 测试（历法 / 时辰 / 节假日 / 节假日同步 / 版本更新 / 色板 / 纪念日与组件状态 / 日期网格 / 宜忌释义 / 时辰吉凶 / 择吉 / 节气节日内容 / 知识库 / 长辈模式 / 早报 / 日期工具 / 布局完整性回归）
 └── AndroidLayerTest.kt 等      33 个 Robolectric 测试（AndroidLayerTest、DigestReminderTest、WidgetV16Test、data/SeniorPrefsTest；偏好持久化、自动/手动数据合并优先级、提醒计划、日签与小组件渲染、时辰组件实时时钟布局、APK 文件头校验与安装 Intent 授权、早报调度与纪念日/周历/节气组件）
 app/src/test/resources/          holiday-cn 2026 / 2027 样例 JSON（用于校验转换结果与内置数据一致）
 app/src/main/res/layout/widget_shichen_live.xml 时辰 2×2 实时时钟布局（背景位图 + 原生 TextClock）

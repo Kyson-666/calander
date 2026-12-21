@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.zhili.calendar.ui
 
 import androidx.compose.foundation.background
@@ -7,6 +9,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -252,7 +256,7 @@ private fun ShichenStrip(state: AppState, now: LocalDateTime) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     if (state.flags.tips) sc.phrase else sc.range,
-                    fontSize = 10.5.sp, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    fontSize = 10.5.sp, color = c.text2, lineHeight = 15.sp
                 )
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.text.copy(alpha = 0.08f))) {
@@ -325,7 +329,7 @@ fun DayCellView(
                 }
                 Text(
                     sub, fontSize = if (height > 50.dp) 10.sp else 9.sp, color = subColor,
-                    maxLines = 1, softWrap = false, lineHeight = 11.sp
+                    maxLines = 1, lineHeight = 11.sp
                 )
             } else {
                 Spacer(Modifier.height(11.dp))
@@ -353,12 +357,11 @@ private fun SummaryCard(state: AppState, info: DayInfo, date: LocalDate, mark: H
     ZhCard(Modifier.fillMaxWidth(), onClick = { state.sheet = "detail" }, padding = 14.dp, radius = 18.dp) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "${info.lunarMonthCn}${info.lunarDayCn}",
                         fontFamily = Serif, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = c.text
                     )
-                    Spacer(Modifier.width(8.dp))
                     when {
                         daysFromToday == 0L -> Pill("今天", c.accent, filled = true)
                         mark != null -> Pill(if (mark.type == "rest") "休 · ${mark.name}" else "班 · ${mark.name}", if (mark.type == "rest") c.holiday else c.workday)
@@ -407,11 +410,11 @@ private fun TermMiniCard(modifier: Modifier, info: DayInfo, onClick: () -> Unit)
         Spacer(Modifier.height(3.dp))
         Text(
             if (info.jieQi.isNotEmpty()) "${info.jieQi} ${info.prevTerm.time}" else "${next.name} ${nextDate.monthValue}.${nextDate.dayOfMonth}",
-            fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1
+            fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text, lineHeight = 21.sp
         )
         Text(
             if (info.jieQi.isNotEmpty()) "下一节气 ${next.name} · ${days} 天后" else "${next.time} 交节 · ${if (days == 0L) "今天" else "${days} 天后"}",
-            fontSize = 10.5.sp, color = c.accentB, modifier = Modifier.padding(top = 2.dp), maxLines = 1
+            fontSize = 10.5.sp, color = c.accentB, modifier = Modifier.padding(top = 2.dp), lineHeight = 15.sp
         )
     }
 }
@@ -434,10 +437,10 @@ private fun HolidayMiniCard(modifier: Modifier, state: AppState, info: DayInfo, 
             val it = occ.item
             val sd = Dates.parse(it.start)
             val ed = Dates.parse(it.end)
-            Text("${it.name} ${it.days} 天", fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
+            Text("${it.name} ${it.days} 天", fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text, lineHeight = 21.sp)
             val line = if (occ.current) "第 ${occ.dayIndex} 天 / 共 ${it.days} 天"
             else "${sd.monthValue}.${sd.dayOfMonth}–${ed.monthValue}.${ed.dayOfMonth} · ${occ.inDays} 天后"
-            Text(line, fontSize = 10.5.sp, color = c.accentB, modifier = Modifier.padding(top = 2.dp), maxLines = 1)
+            Text(line, fontSize = 10.5.sp, color = c.accentB, modifier = Modifier.padding(top = 2.dp), lineHeight = 15.sp)
         }
     }
 }

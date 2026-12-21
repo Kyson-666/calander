@@ -42,7 +42,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhili.calendar.core.ShichenData
@@ -175,7 +174,7 @@ fun ShichenDial(state: AppState, now: LocalDateTime, modifier: Modifier = Modifi
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(timeText, fontFamily = Serif, fontSize = 33.sp, fontWeight = FontWeight.SemiBold, color = c.text)
             Text("${cur.branch}时 · ${cur.meridian}当令", fontSize = 12.sp, color = c.accentB, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 1.dp))
-            Text(cur.phrase, fontSize = 10.5.sp, color = c.muted, modifier = Modifier.padding(top = 2.dp), maxLines = 1)
+            Text(cur.phrase, fontSize = 10.5.sp, color = c.muted, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -278,7 +277,7 @@ fun ShichenScreen(state: AppState, now: LocalDateTime) {
                         Text(
                             "${sc.range} · ${sc.phrase}",
                             fontSize = 11.sp, color = c.text2, modifier = Modifier.padding(top = 1.dp),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                            lineHeight = 15.sp
                         )
                     }
                     Text("›", fontSize = 15.sp, color = c.muted)

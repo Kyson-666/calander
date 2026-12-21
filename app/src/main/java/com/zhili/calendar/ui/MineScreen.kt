@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.zhili.calendar.ui
 
 import android.Manifest
@@ -17,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -178,7 +181,8 @@ fun MineScreen(state: AppState) {
                     SeniorLevel.LARGE -> 1
                     SeniorLevel.XLARGE -> 2
                 },
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth(),
+                fillWidth = true
             ) { idx ->
                 val level = SeniorLevel.entries[idx]
                 state.applySenior(level)
@@ -526,16 +530,13 @@ private fun AnniversaryPage(state: AppState, now: LocalDateTime) {
                 ZhCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { state.openAnnivEditor(a) }, padding = 13.dp, radius = 16.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(a.title, fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                                Spacer(Modifier.width(6.dp))
                                 Pill(kindText, c.accent)
                                 if (statusText.isNotEmpty()) {
-                                    Spacer(Modifier.width(6.dp))
                                     Pill(statusText, if (st.mode == AnnivWidgetState.Mode.TODAY) c.accent else c.accent2)
                                 }
                                 if (a.remind) {
-                                    Spacer(Modifier.width(4.dp))
                                     Pill("提醒", c.accent2)
                                 }
                             }
@@ -625,7 +626,7 @@ fun AnnivEditorDialog(state: AppState) {
         title = { Text(if (editing == null) "添加纪念日" else "编辑纪念日", fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Segmented(listOf("公历", "农历"), if (lunar) 1 else 0) { lunar = it == 1 }
+                Segmented(listOf("公历", "农历"), if (lunar) 1 else 0, fillWidth = true) { lunar = it == 1 }
                 Spacer(Modifier.height(10.dp))
                 ZhInput(title, "名称，如：母亲生日 / 结婚纪念日") { title = it }
                 Spacer(Modifier.height(8.dp))
@@ -1161,7 +1162,7 @@ private fun AboutPage() {
         }
         InfoBlock(
             "功能一览",
-            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、当令养生宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。\n\nV1.5.1：桌面小组件宜忌改为当前时辰当令经络的养生建议（如午时心经当令「宜小憩养心、忌剧烈运动」）；修复 APK 文件头校验错误导致下载完成后误报失败、无法调起系统安装器的问题，完善下载失败原因提示与安装 URI 授权传递。\n\nV1.6：宜忌词条白话释义与十二时辰吉凶；新增择吉日、日期工具（公农历互转 / 日期间隔 / 日期推算 / 节气倒数）；24 节气与 11 个传统节日内容扩展、十二时辰养生知识库、每日宜忌早报（默认关闭）；长辈模式升级标准 / 大字 / 特大三档；新增纪念日 2×2、周历 4×2、节气 4×2 三款桌面组件。"
+            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、当令养生宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。\n\nV1.5.1：桌面小组件宜忌改为当前时辰当令经络的养生建议（如午时心经当令「宜小憩养心、忌剧烈运动」）；修复 APK 文件头校验错误导致下载完成后误报失败、无法调起系统安装器的问题，完善下载失败原因提示与安装 URI 授权传递。\n\nV1.6：宜忌词条白话释义与十二时辰吉凶；新增择吉日、日期工具（公农历互转 / 日期间隔 / 日期推算 / 节气倒数）；24 节气与 11 个传统节日内容扩展、十二时辰养生知识库、每日宜忌早报（默认关闭）；长辈模式升级标准 / 大字 / 特大三档；新增纪念日 2×2、周历 4×2、节气 4×2 三款桌面组件。\n\nV1.6.1：宜忌释义改为通栏整卡宽展开，修复长释义被裁切遮挡；十二时辰吉凶格仅显示时辰与吉凶，详解保留时间段；择吉日列表卡不再展示宜忌、修复遮挡；全应用卡片与胶囊组防遮挡排查，分段控件区分紧凑与通栏等宽。"
         )
         InfoBlock(
             "数据来源",

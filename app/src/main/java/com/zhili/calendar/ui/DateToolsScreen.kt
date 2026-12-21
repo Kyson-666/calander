@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.zhili.calendar.ui
 
 import androidx.compose.foundation.background
@@ -6,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +62,8 @@ fun DateToolsScreen(state: AppState) {
                 "calc" -> 2
                 "count" -> 3
                 else -> 0
-            }
+            },
+            fillWidth = true
         ) {
             tool = when (it) {
                 1 -> "gap"
@@ -93,7 +97,7 @@ private fun ConvertTool(state: AppState, today: LocalDate) {
     var leap by remember { mutableStateOf(false) }
 
     ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-        Segmented(listOf("公历 → 农历", "农历 → 公历"), dir) { dir = it }
+        Segmented(listOf("公历 → 农历", "农历 → 公历"), dir, fillWidth = true) { dir = it }
         Spacer(Modifier.height(10.dp))
         if (dir == 0) {
             DateStepper("选择公历日期", solar) { solar = it }
@@ -101,7 +105,7 @@ private fun ConvertTool(state: AppState, today: LocalDate) {
             Column {
                 Text("选择农历日期", fontSize = 11.sp, color = c.muted)
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     LunarStepGroup("${lunarYear}年",
                         { lunarYear = (lunarYear - 1).coerceIn(1900, 2100) },
                         { lunarYear = (lunarYear + 1).coerceIn(1900, 2100) })
@@ -308,7 +312,7 @@ private fun CalcTool(state: AppState, today: LocalDate) {
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         )
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(7, 30, 100, 365).forEach { n ->
                 val shape = RoundedCornerShape(50)
                 Box(
@@ -415,10 +419,10 @@ private fun CountTool(state: AppState, today: LocalDate) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.Top) {
                         Text(f.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.text)
                         Spacer(Modifier.width(6.dp))
-                        Text(f.lunarLabel, fontSize = 10.sp, color = c.muted)
+                        Text(f.lunarLabel, fontSize = 10.sp, color = c.muted, lineHeight = 14.sp, modifier = Modifier.weight(1f))
                     }
                     Text(labelDate(f.date), fontSize = 10.5.sp, color = c.text2, modifier = Modifier.padding(top = 2.dp))
                 }
@@ -445,7 +449,7 @@ private fun DateStepper(label: String, date: LocalDate, onChange: (LocalDate) ->
     Column {
         Text(label, fontSize = 11.sp, color = c.muted)
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StepGroup("${date.year}年", { onChange(stepDate(date, 'y', -1)) }, { onChange(stepDate(date, 'y', 1)) })
             StepGroup("${date.monthValue}月", { onChange(stepDate(date, 'm', -1)) }, { onChange(stepDate(date, 'm', 1)) })
             StepGroup("${date.dayOfMonth}日", { onChange(stepDate(date, 'd', -1)) }, { onChange(stepDate(date, 'd', 1)) })
@@ -464,11 +468,11 @@ private fun StepGroup(label: String, onMinus: () -> Unit, onPlus: () -> Unit) {
             .border(1.dp, c.hairline, shape),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.clickable(onClick = onMinus).padding(horizontal = 8.dp, vertical = 7.dp)) {
+        Box(Modifier.clickable(onClick = onMinus).padding(horizontal = 6.dp, vertical = 7.dp)) {
             Text("−", fontSize = 14.sp, color = c.accentB)
         }
         Text(label, fontSize = 11.sp, color = c.text)
-        Box(Modifier.clickable(onClick = onPlus).padding(horizontal = 8.dp, vertical = 7.dp)) {
+        Box(Modifier.clickable(onClick = onPlus).padding(horizontal = 6.dp, vertical = 7.dp)) {
             Text("+", fontSize = 14.sp, color = c.accentB)
         }
     }
@@ -485,11 +489,11 @@ private fun LunarStepGroup(label: String, onMinus: () -> Unit, onPlus: () -> Uni
             .border(1.dp, c.hairline, shape),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.clickable(onClick = onMinus).padding(horizontal = 8.dp, vertical = 7.dp)) {
+        Box(Modifier.clickable(onClick = onMinus).padding(horizontal = 6.dp, vertical = 7.dp)) {
             Text("−", fontSize = 14.sp, color = c.accentB)
         }
         Text(label, fontSize = 11.sp, color = c.text)
-        Box(Modifier.clickable(onClick = onPlus).padding(horizontal = 8.dp, vertical = 7.dp)) {
+        Box(Modifier.clickable(onClick = onPlus).padding(horizontal = 6.dp, vertical = 7.dp)) {
             Text("+", fontSize = 14.sp, color = c.accentB)
         }
     }

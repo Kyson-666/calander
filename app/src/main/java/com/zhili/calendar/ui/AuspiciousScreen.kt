@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -106,7 +106,10 @@ fun AuspiciousScreen(state: AppState) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
                 "${active.name} · 未来 ${range.intValue} 天找到 ",
                 fontSize = 12.sp,
@@ -164,7 +167,7 @@ private fun AuspiciousHitCard(hit: Hit, onClick: () -> Unit) {
     val weekday = "周${Dates.weekdayCN(date)}"
     ZhCard(Modifier.fillMaxWidth(), onClick = onClick, padding = 13.dp, radius = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.widthIn(min = 56.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("${date.dayOfMonth}", fontFamily = Serif, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.text)
                     Text("${date.monthValue}月 · $weekday", fontSize = 9.5.sp, color = c.muted, modifier = Modifier.padding(top = 1.dp))
@@ -172,16 +175,13 @@ private fun AuspiciousHitCard(hit: Hit, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text("${d.lunarMonthCn}${d.lunarDayCn}", fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                    if (d.jieQi.isNotEmpty()) {
-                        Spacer(Modifier.width(6.dp))
-                        Pill(d.jieQi, c.accent)
-                    }
-                    if (d.tianShenLuck == "吉") {
-                        Spacer(Modifier.width(6.dp))
-                        Pill("黄道", c.accent)
-                    }
+                    if (d.jieQi.isNotEmpty()) Pill(d.jieQi, c.accent)
+                    if (d.tianShenLuck == "吉") Pill("黄道", c.accent)
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
@@ -189,11 +189,6 @@ private fun AuspiciousHitCard(hit: Hit, onClick: () -> Unit) {
                     fontSize = 10.5.sp,
                     color = c.text2
                 )
-                Spacer(Modifier.height(5.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    hit.matchedYi.take(3).forEach { yi -> Pill("宜 $yi", c.accent, fontSize = 9.5.sp) }
-                    d.ji.take(2).forEach { ji -> Pill("避 $ji", c.holiday, fontSize = 9.5.sp) }
-                }
             }
             Spacer(Modifier.width(6.dp))
             Text("›", fontSize = 15.sp, color = c.muted)
