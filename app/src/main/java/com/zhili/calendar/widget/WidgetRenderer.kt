@@ -44,12 +44,18 @@ object WidgetRenderer {
     private fun currentPalette(prefs: AppPrefs, now: LocalDateTime): Palette =
         Palettes.forTheme(prefs.theme, now.hour + now.minute / 60.0 + now.second / 3600.0)
 
-    fun renderToday(ctx: Context, prefs: AppPrefs, wDp: Int, hDp: Int, density: Float): Bitmap {
+    fun renderToday(
+        ctx: Context,
+        prefs: AppPrefs,
+        wDp: Int,
+        hDp: Int,
+        density: Float,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Bitmap {
         val W = (wDp * density).toInt().coerceAtLeast(60)
         val H = (hDp * density).toInt().coerceAtLeast(60)
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val now = LocalDateTime.now()
         val today = now.toLocalDate()
         val palette = currentPalette(prefs, now)
         val info = LunarEngine.day(Dates.key(today))
@@ -83,17 +89,18 @@ object WidgetRenderer {
         val pGzLine = Gfx.textPaint(text2, 10.5f * u, Gfx.sans(false))
         canvas.drawText("${info.yearGz}年 · ${info.monthGz}月 · ${info.dayGz}日", margin, Gfx.centerBaseY(pGzLine, 0.535f * h), pGzLine)
 
+        // 宜 / 忌展示当前时辰当令经络的养生建议，而非每日黄历宜忌
+        val sc = ShichenData.of(ShichenData.indexOf(now.hour))
         val pTag = Gfx.textPaint(accent, 10.5f * u, Gfx.sans(true))
         val pLine = Gfx.textPaint(text, 10f * u, Gfx.sans(false))
         val lineW = w - margin * 2 - 20f * u
         val y1 = 0.69f * h
         val y2 = 0.81f * h
         canvas.drawText("宜", margin, Gfx.centerBaseY(pTag, y1), pTag)
-        canvas.drawText(fit(info.yi.joinToString(" "), pLine, lineW), margin + 20f * u, Gfx.centerBaseY(pLine, y1), pLine)
+        canvas.drawText(fit(sc.yi, pLine, lineW), margin + 20f * u, Gfx.centerBaseY(pLine, y1), pLine)
         canvas.drawText("忌", margin, Gfx.centerBaseY(pTag, y2), Gfx.textPaint(jiColor, 10.5f * u, Gfx.sans(true)))
-        canvas.drawText(fit(info.ji.joinToString(" "), pLine, lineW), margin + 20f * u, Gfx.centerBaseY(pLine, y2), pLine)
+        canvas.drawText(fit(sc.ji, pLine, lineW), margin + 20f * u, Gfx.centerBaseY(pLine, y2), pLine)
 
-        val sc = ShichenData.of(ShichenData.indexOf(now.hour))
         val pBottom = Gfx.textPaint(accentB, 9.5f * u, Gfx.sans(true))
         val bottom = "${sc.branch}时 · ${sc.meridian}当令" + if (prefs.showTips) " · ${sc.phrase}" else ""
         canvas.drawText(fit(bottom, pBottom, w - margin * 2), margin, 0.925f * h, pBottom)
@@ -203,7 +210,6 @@ object WidgetRenderer {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val palette = currentPalette(prefs, now)
-        val info = LunarEngine.day(Dates.key(now.toLocalDate()))
         val w = W.toFloat()
         val h = H.toFloat()
         base(canvas, w, h, density, palette)
@@ -261,10 +267,11 @@ object WidgetRenderer {
         val tagX = margin + 12f * u
         val lineX = tagX + 20f * u
         val lineW = w - margin - 12f * u - lineX
+        // 宜 / 忌取自当前时辰当令经络的养生宜忌（如午时心经当令：宜小憩养心、忌剧烈运动）
         canvas.drawText("宜", tagX, Gfx.centerBaseY(pTag, rowY1), pTag)
-        canvas.drawText(fit(info.yi.joinToString(" "), pLine, lineW), lineX, Gfx.centerBaseY(pLine, rowY1), pLine)
+        canvas.drawText(fit(cur.yi, pLine, lineW), lineX, Gfx.centerBaseY(pLine, rowY1), pLine)
         canvas.drawText("忌", tagX, Gfx.centerBaseY(pTagJi, rowY2), pTagJi)
-        canvas.drawText(fit(info.ji.joinToString(" "), pLine, lineW), lineX, Gfx.centerBaseY(pLine, rowY2), pLine)
+        canvas.drawText(fit(cur.ji, pLine, lineW), lineX, Gfx.centerBaseY(pLine, rowY2), pLine)
         return bmp
     }
 }

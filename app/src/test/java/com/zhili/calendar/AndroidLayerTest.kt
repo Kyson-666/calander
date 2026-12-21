@@ -1,6 +1,8 @@
 package com.zhili.calendar
 
+import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -14,6 +16,7 @@ import com.zhili.calendar.core.HolidayYear
 import com.zhili.calendar.core.Holidays
 import com.zhili.calendar.core.LunarEngine
 import com.zhili.calendar.data.AppPrefs
+import com.zhili.calendar.data.UpdateManager
 import com.zhili.calendar.remind.Reminders
 import com.zhili.calendar.share.PosterRenderer
 import com.zhili.calendar.widget.WidgetRenderer
@@ -27,8 +30,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -365,5 +370,42 @@ class AndroidLayerTest {
         assertEquals("ok", again.updateCheckStatus)
         assertEquals("发现新版本 1.4.0", again.updateCheckMsg)
         assertEquals("1.4.0", again.lastPromptedUpdateVersion)
+    }
+
+    @Test
+    fun updateManager_validatesApkHeaderAfterDownload() {
+        val dir = File(ctx.filesDir, "updates").apply { mkdirs() }
+        val good = File(dir, "good.apk")
+        good.writeBytes(ByteArray(2048).also { it[0] = 0x50; it[1] = 0x4B })
+        assertTrue("PK 开头的有效 APK 应通过校验", UpdateManager.hasValidApkHeader(good))
+
+        // 回归：旧实现误把第二字节 0x4B 与 0x50 比较，导致下载完成后恒判失败
+        val reversed = File(dir, "bad-header.apk")
+        reversed.writeBytes(ByteArray(2048).also { it[0] = 0x4B; it[1] = 0x50 })
+        assertFalse(UpdateManager.hasValidApkHeader(reversed))
+
+        val tiny = File(dir, "tiny.apk")
+        tiny.writeBytes(byteArrayOf(0x50, 0x4B))
+        assertFalse("过小的文件不是有效 APK", UpdateManager.hasValidApkHeader(tiny))
+        assertFalse("不存在的文件不是有效 APK", UpdateManager.hasValidApkHeader(File(dir, "missing.apk")))
+        good.delete(); reversed.delete(); tiny.delete()
+    }
+
+    @Test
+    fun updateManager_installIntentGrantsUriReadPermission() {
+        val dir = File(ctx.filesDir, "updates").apply { mkdirs() }
+        val apk = File(dir, "zhili-test.apk")
+        apk.writeBytes(ByteArray(2048).also { it[0] = 0x50; it[1] = 0x4B })
+        val ok = UpdateManager.installApk(ctx, apk)
+        assertTrue("installApk 应成功调起安装器 Intent", ok)
+        val app = ctx.applicationContext as Application
+        val intent = shadowOf(app).nextStartedActivity
+        assertNotNull("应发出安装 Intent", intent)
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("application/vnd.android.package-archive", intent.type)
+        assertEquals("${ctx.packageName}.fileprovider", intent.data?.authority)
+        assertTrue("需要携带临时读取授权", intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertNotNull("ClipData 用于国产 ROM 传递 URI 授权", intent.clipData)
+        apk.delete()
     }
 }

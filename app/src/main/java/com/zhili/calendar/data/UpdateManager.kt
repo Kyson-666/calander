@@ -1,5 +1,6 @@
 package com.zhili.calendar.data
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -202,6 +203,18 @@ object UpdateManager {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** 校验 ZIP / APK 文件头：前两字节必须是 "PK"（0x50 0x4B），且文件不小于 1 KB。 */
+    internal fun hasValidApkHeader(file: File): Boolean {
+        if (!file.exists() || file.length() < 1024) return false
+        return try {
+            val header = ByteArray(2)
+            val n = file.inputStream().use { it.read(header) }
+            n == 2 && header[0] == 0x50.toByte() && header[1] == 0x4B.toByte()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /**
      * 下载新版本 APK 到应用私有目录 updates/（阻塞调用，请放在 IO 线程）。
      * @param onProgress 下载进度 0f..1f
@@ -211,7 +224,11 @@ object UpdateManager {
         val dir = File(app.filesDir, "updates").apply { mkdirs() }
         val file = File(dir, "zhili-${info.version}.apk")
         // 已下载完整则直接复用
-        if (file.exists() && file.length() > 0 && (info.apkSize <= 0 || file.length() == info.apkSize)) {
+        if (
+            file.exists() && file.length() > 0 &&
+            (info.apkSize <= 0 || file.length() == info.apkSize) &&
+            hasValidApkHeader(file)
+        ) {
             if (info.digest.startsWith("sha256:", ignoreCase = true)) {
                 val expect = info.digest.substringAfter(":").trim().lowercase()
                 if (sha256(file) == expect) {
@@ -255,9 +272,8 @@ object UpdateManager {
                 val expect = info.digest.substringAfter(":").trim().lowercase()
                 if (sha256(temp) != expect) throw IOException("安装包校验失败，请重试")
             }
-            // 校验 ZIP / APK 文件头
-            val magic = temp.inputStream().use { it.read(); it.read() }
-            if (magic != 0x50 || temp.length() < 1024) throw IOException("下载的文件不是有效的 APK")
+            // 校验 ZIP / APK 文件头（前两字节 PK）
+            if (!hasValidApkHeader(temp)) throw IOException("下载的文件不是有效的 APK")
             if (file.exists()) file.delete()
             if (!temp.renameTo(file)) {
                 temp.copyTo(file, overwrite = true)
@@ -305,6 +321,7 @@ object UpdateManager {
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            intent.clipData = ClipData.newRawUri("apk", uri)
             app.startActivity(intent)
             true
         } catch (e: Exception) {

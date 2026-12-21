@@ -226,7 +226,7 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
 
         SectionLabel("桌面小组件")
         Row(Modifier.fillMaxWidth()) {
-            WidgetCard(Modifier.weight(1f), "今日", "2×2", "农历 · 宜忌 · 时辰") {
+            WidgetCard(Modifier.weight(1f), "今日", "2×2", "农历 · 时辰 · 经络") {
                 pinWidget(ctx, TodayWidgetProvider::class.java, state)
             }
             Spacer(Modifier.width(8.dp))
@@ -234,7 +234,7 @@ fun MineScreen(state: AppState, now: LocalDateTime) {
                 pinWidget(ctx, MonthWidgetProvider::class.java, state)
             }
             Spacer(Modifier.width(8.dp))
-            WidgetCard(Modifier.weight(1f), "时辰", "2×2", "时间 · 时辰 · 宜忌") {
+            WidgetCard(Modifier.weight(1f), "时辰", "2×2", "时间 · 时辰 · 养生") {
                 pinWidget(ctx, DialWidgetProvider::class.java, state)
             }
         }
@@ -807,6 +807,7 @@ private fun UpdatePage(state: AppState) {
                     ZhButton("下载并安装", Modifier.fillMaxWidth()) {
                         state.updateDownloading = true
                         state.updateProgress = 0f
+                        state.updateError = ""
                         scope.launch {
                             val handler = Handler(Looper.getMainLooper())
                             val result = withContext(Dispatchers.IO) {
@@ -821,21 +822,36 @@ private fun UpdatePage(state: AppState) {
                             state.updateDownloading = false
                             val file = result.getOrNull()
                             if (file == null) {
-                                state.updateError = "下载失败：${result.exceptionOrNull()?.message ?: "未知错误"}"
-                                state.say("下载失败，请检查网络后重试")
+                                val msg = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() } ?: "未知错误"
+                                state.updateError = "下载失败：$msg"
+                                val networkLike = listOf("host", "connect", "timeout", "timed out", "network", "ssl", "http 5")
+                                    .any { msg.contains(it, ignoreCase = true) }
+                                state.say(if (networkLike) "下载失败，请检查网络后重试" else "下载失败：$msg")
                             } else {
                                 state.updateProgress = 1f
+                                state.updateError = ""
                                 if (!UpdateManager.canInstall(ctx)) {
                                     UpdateManager.openInstallPermission(ctx)
+                                    state.updateError = "需要开启「安装未知应用」权限：授权后返回，再次点击「下载并安装」即可继续安装（无需重新下载）。"
                                     state.say("请允许「知历」安装未知应用，返回后再次点击下载并安装")
                                 } else if (UpdateManager.installApk(ctx, file)) {
                                     state.say("已调起系统安装器")
                                 } else {
+                                    state.updateError = "无法调起系统安装器，请稍后重试或前往 GitHub 发布页手动下载安装。"
                                     state.say("无法调起系统安装器")
                                 }
                             }
                         }
                     }
+                }
+                if (state.updateError.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        state.updateError,
+                        fontSize = 11.5.sp,
+                        color = if (state.updateError.startsWith("需要开启")) c.accentB else c.holiday,
+                        lineHeight = 17.sp
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -895,9 +911,9 @@ private fun WidgetsPage(state: AppState) {
             "添加到桌面",
             "点按下方「添加到桌面」，系统会弹出确认框，确认后即可放到桌面。\n\n若一键添加没有反应，请使用系统入口：长按桌面空白处（或双指捏合）→ 小部件 → 全部 / 安卓小部件 → 知历，选择对应小组件。\n\nHyperOS / MIUI 提示：部分版本的小部件中心只展示可下载的小部件，安卓标准小部件入口在「全部 → 安卓小部件」。若列表暂时没有知历，请重启手机或清除「系统桌面」缓存后再查看。"
         )
-        WidgetPinCard("知历 · 今日", "2×2", "农历大字、干支、宜忌与当前时辰", TodayWidgetProvider::class.java, state)
+        WidgetPinCard("知历 · 今日", "2×2", "农历大字、干支、当前时辰与当令经络宜忌", TodayWidgetProvider::class.java, state)
         WidgetPinCard("知历 · 月历", "4×5", "整月日历：农历、节气、休 / 班角标", MonthWidgetProvider::class.java, state)
-        WidgetPinCard("知历 · 时辰", "2×2", "大字时间、当前时辰与当令经络、今日宜忌", DialWidgetProvider::class.java, state)
+        WidgetPinCard("知历 · 时辰", "2×2", "大字时间、当前时辰与当令经络、当令养生宜忌", DialWidgetProvider::class.java, state)
         InfoBlock(
             "刷新与点击",
             "小组件约每 30 分钟由系统刷新一次；打开知历、修改主题或显示开关后立即刷新。点按小组件会直接打开知历对应页面。"
@@ -936,7 +952,7 @@ private fun AboutPage() {
         }
         InfoBlock(
             "功能一览",
-            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、今日宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。"
+            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、当令养生宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。\n\nV1.5.1：桌面小组件宜忌改为当前时辰当令经络的养生建议（如午时心经当令「宜小憩养心、忌剧烈运动」）；修复 APK 文件头校验错误导致下载完成后误报失败、无法调起系统安装器的问题，完善下载失败原因提示与安装 URI 授权传递。"
         )
         InfoBlock(
             "数据来源",
