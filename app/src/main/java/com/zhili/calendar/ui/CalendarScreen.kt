@@ -13,14 +13,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +43,6 @@ import com.zhili.calendar.core.DayInfo
 import com.zhili.calendar.core.HolidayMark
 import com.zhili.calendar.core.Holidays
 import com.zhili.calendar.core.LunarEngine
-import com.zhili.calendar.core.ShichenData
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -101,9 +97,6 @@ fun CalendarScreen(state: AppState, now: LocalDateTime) {
                 state.applyViewMode(if (it == 0) "month" else "week")
             }
         }
-
-        Spacer(Modifier.height(8.dp))
-        ShichenStrip(state, now)
 
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth()) {
@@ -231,50 +224,6 @@ private fun NavArrow(symbol: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Text(symbol, color = c.accentB, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 2.dp))
-    }
-}
-
-@Composable
-private fun ShichenStrip(state: AppState, now: LocalDateTime) {
-    val c = LocalZh.current
-    val idx = ShichenData.indexOf(now.hour)
-    val sc = ShichenData.of(idx)
-    val next = ShichenData.of(ShichenData.nextIndex(idx))
-    val elapsed = ShichenData.elapsedSeconds(now.hour, now.minute, now.second)
-    val remain = ShichenData.remainingSeconds(now.hour, now.minute, now.second)
-    val progress = (elapsed / 7200f).coerceIn(0.01f, 1f)
-    val timeText = String.format("%02d:%02d", now.hour, now.minute) + if (state.flags.seconds) String.format(":%02d", now.second) else ""
-
-    ZhCard(Modifier.fillMaxWidth(), onClick = { state.tab = "shichen" }, padding = 12.dp, radius = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(timeText, fontFamily = Serif, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                    Spacer(Modifier.width(7.dp))
-                    Text("${sc.branch}时 · ${sc.meridian}当令", fontSize = 12.sp, color = c.accentB, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 3.dp))
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    if (state.flags.tips) sc.phrase else sc.range,
-                    fontSize = 10.5.sp, color = c.text2, lineHeight = 15.sp
-                )
-                Spacer(Modifier.height(6.dp))
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.text.copy(alpha = 0.08f))) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(progress)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Brush.horizontalGradient(listOf(c.accent, c.accent2)))
-                    )
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(min = 74.dp)) {
-                Text("距${next.branch}时", fontSize = 10.sp, color = c.muted)
-                Text(ShichenData.fmtCountdown(remain), fontFamily = Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentB, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
     }
 }
 

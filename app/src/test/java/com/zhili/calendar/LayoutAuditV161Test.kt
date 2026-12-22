@@ -82,12 +82,14 @@ class LayoutAuditV161Test {
     }
 
     @Test
-    fun `calendar strip and mini cards wrap without forced single line`() {
+    fun `calendar mini cards wrap and time strip removed`() {
         val src = source("CalendarScreen.kt")
-        // 顶部时辰条短语行允许换行
-        val stripLine = src.lines().firstOrNull { it.contains("sc.phrase else sc.range") }
-        assertTrue("未找到时辰条短语行", stripLine != null)
-        assertFalse("时辰条短语不应 maxLines=1", stripLine!!.contains("maxLines"))
+        // 时间卡片 / 时辰进度条 / 下一时辰倒计时已从日历页移除
+        assertFalse("日历页不应再出现 ShichenStrip", src.contains("ShichenStrip"))
+        assertFalse("日历页不应再引用 sc.phrase", src.contains("sc.phrase"))
+        assertFalse("日历页不应再引用 ShichenData", src.contains("ShichenData"))
+        assertFalse("日历页不应再引用 fmtCountdown", src.contains("fmtCountdown"))
+        assertFalse("日历页不应再使用 Brush.horizontalGradient", src.contains("Brush.horizontalGradient"))
         // 节气 / 最近假日小卡标题与副文允许换行（不再写死 maxLines=1）
         val miniBlock = src.substring(src.indexOf("private fun TermMiniCard"))
         assertFalse("节气小卡标题不应 maxLines=1", miniBlock.contains("maxLines = 1"))

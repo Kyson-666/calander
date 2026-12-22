@@ -109,10 +109,12 @@ fun Segmented(
                     .clip(RoundedCornerShape(50))
                     .background(if (on) c.accent else Color.Transparent)
                     .clickable { onSelect(i) }
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                    .padding(horizontal = if (fillWidth) 6.dp else 8.dp, vertical = 5.dp),
+                contentAlignment = if (fillWidth) Alignment.Center else Alignment.TopStart
             ) {
                 Text(
                     label,
+                    modifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier,
                     fontSize = 11.sp,
                     color = if (on) c.onAccent else c.text2,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,

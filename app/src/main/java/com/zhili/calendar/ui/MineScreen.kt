@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -288,7 +287,7 @@ fun MineScreen(state: AppState) {
             }
         }
         if (state.remindersOn) {
-            ZhCard(Modifier.fillMaxWidth().padding(top = 8.dp), padding = 4.dp) {
+            ZhCard(Modifier.fillMaxWidth().padding(top = 8.dp), padding = 14.dp) {
                 MoreRow("农历生日与纪念日", "已添加 ${state.anniversaries.size} 个 · 可设为桌面组件") {
                     state.subPage = "anniversary"
                 }
@@ -296,7 +295,7 @@ fun MineScreen(state: AppState) {
         }
 
         SectionLabel("工具")
-        ZhCard(Modifier.fillMaxWidth(), padding = 4.dp) {
+        ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
             MoreRow("择吉日", "按事项筛选未来 30 / 90 / 180 天吉日") { state.subPage = "auspicious" }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
             MoreRow("日期工具", "公农历互转 · 日期间隔 · 日期推算 · 节气倒数") { state.subPage = "tools" }
@@ -489,32 +488,19 @@ private fun AnniversaryPage(state: AppState, now: LocalDateTime) {
         // 顶部 2×2 桌面组件预览（与桌面组件同一渲染管线）
         ZhCard(Modifier.fillMaxWidth(), padding = 14.dp, borderColor = c.accentLine) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("桌面组件预览 · 2×2", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.text)
-                    Text("同一时间只展示 1 个纪念日", fontSize = 10.sp, color = c.muted, modifier = Modifier.padding(top = 2.dp))
-                }
+                Text("桌面组件预览 · 2×2", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.text)
+                Spacer(Modifier.weight(1f))
                 Pill(pinned?.title ?: "未选择", c.accent, filled = true)
             }
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                 Image(preview.asImageBitmap(), contentDescription = "纪念日组件预览", modifier = Modifier.size(168.dp))
             }
-            Text(
-                "倒数：距离下一次还有 N 天 · 正计时：单次纪念日已过去 N 天 · 今天：就是今天",
-                fontSize = 10.sp, color = c.muted, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                lineHeight = 15.sp
-            )
         }
 
-        SectionLabel("我的纪念日", "已添加 ${state.anniversaries.size} 个")
+        SectionLabel("我的纪念日")
         if (state.anniversaries.isEmpty()) {
             ZhCard(Modifier.fillMaxWidth(), padding = 18.dp) {
                 Text("还没有农历生日或纪念日", fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "添加后会在组件中显示倒数 / 正计时；开启本地提醒后，当天 09:00 会收到通知。支持农历（含闰月）与公历每年重复；农历三十在小月自动顺延到廿九，闰月生日在无该闰月的年份按平月同日。",
-                    fontSize = 12.5.sp, color = c.text2, lineHeight = 20.sp
-                )
             }
         } else {
             state.anniversaries.forEach { a ->
@@ -564,16 +550,6 @@ private fun AnniversaryPage(state: AppState, now: LocalDateTime) {
         }
         Spacer(Modifier.height(8.dp))
         ZhButton("＋ 添加纪念日", Modifier.fillMaxWidth()) { state.openAnnivEditor(null) }
-
-        Spacer(Modifier.height(12.dp))
-        ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-            Text("桌面展示规则", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            WidgetStep("在纪念日编辑弹窗中开启「设为桌面组件」，即可指定该纪念日显示在 2×2 组件上。")
-            WidgetStep("若没有指定，组件自动展示最近一个即将到来的纪念日；没有任何纪念日时显示「点击添加」空态。")
-            WidgetStep("组件每 30 分钟自动刷新；修改或删除纪念日后立即刷新。")
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("农历纪念日按农历月日匹配每年对应公历日期；传统历法换算均在本地完成。", fontSize = 10.5.sp, color = c.muted, lineHeight = 16.sp)
         Spacer(Modifier.height(14.dp))
     }
 }
@@ -628,22 +604,20 @@ fun AnnivEditorDialog(state: AppState) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Segmented(listOf("公历", "农历"), if (lunar) 1 else 0, fillWidth = true) { lunar = it == 1 }
                 Spacer(Modifier.height(10.dp))
-                ZhInput(title, "名称，如：母亲生日 / 结婚纪念日") { title = it }
+                ZhInput(title, "名称") { title = it }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth()) {
                     ZhInput(monthText, "月", Modifier.weight(1f), number = true) { monthText = it.filter { ch -> ch.isDigit() }.take(2) }
                     Spacer(Modifier.width(8.dp))
                     ZhInput(dayText, "日", Modifier.weight(1f), number = true) { dayText = it.filter { ch -> ch.isDigit() }.take(2) }
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(if (lunar) "农历月份 / 日期（1–30，三十在小月自动顺延）" else "公历月份 / 日期（2 月 29 日在平年按 2 月 28 日）", fontSize = 10.5.sp, color = c.muted)
-                SettingRow("闰月", if (lunar) "勾选后仅在当年存在该闰月时按闰月计算" else "公历纪念日不适用", ) {
+                SettingRow("闰月") {
                     ZhSwitch(leap && lunar, enabled = lunar) { leap = it }
                 }
-                SettingRow("当天提醒", "开启本地提醒后 09:00 通知") {
+                SettingRow("当天提醒") {
                     ZhSwitch(remind) { remind = it }
                 }
-                SettingRow("设为桌面组件", "开启后该纪念日显示在 2×2 桌面组件上") {
+                SettingRow("设为桌面组件") {
                     ZhSwitch(onWidget) { onWidget = it }
                 }
                 if (error.isNotEmpty()) {
@@ -1162,7 +1136,7 @@ private fun AboutPage() {
         }
         InfoBlock(
             "功能一览",
-            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、当令养生宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。\n\nV1.5.1：桌面小组件宜忌改为当前时辰当令经络的养生建议（如午时心经当令「宜小憩养心、忌剧烈运动」）；修复 APK 文件头校验错误导致下载完成后误报失败、无法调起系统安装器的问题，完善下载失败原因提示与安装 URI 授权传递。\n\nV1.6：宜忌词条白话释义与十二时辰吉凶；新增择吉日、日期工具（公农历互转 / 日期间隔 / 日期推算 / 节气倒数）；24 节气与 11 个传统节日内容扩展、十二时辰养生知识库、每日宜忌早报（默认关闭）；长辈模式升级标准 / 大字 / 特大三档；新增纪念日 2×2、周历 4×2、节气 4×2 三款桌面组件。\n\nV1.6.1：宜忌释义改为通栏整卡宽展开，修复长释义被裁切遮挡；十二时辰吉凶格仅显示时辰与吉凶，详解保留时间段；择吉日列表卡不再展示宜忌、修复遮挡；全应用卡片与胶囊组防遮挡排查，分段控件区分紧凑与通栏等宽。"
+            "V1.0：月 / 周视图、农历节气节日、休班角标、日期详情（宜忌、值神、建星、冲煞、星宿、胎神、纳音、彭祖百忌、节气交节时刻）、假日页（倒计时、2026/2027 安排、24 节气）、时辰页（12 等分圆盘、当前高亮与进度弧、下一时辰倒计时、十二时辰知识卡）、五套主题（自动 / 墨夜 / 青瓷 / 朱砂 / 素笺）、长辈模式。\n\nV1.1：三款桌面小组件（今日 2×2、月历 4×5、时辰 2×2）、本地提醒（调休上班 / 节气 / 纪念日）、日签长图分享、周起始日切换、显示开关（农历 / 节气 / 角标 / 秒 / 养生提示）。\n\nV1.2：时辰表盘动态壁纸、节假日数据包导入更新、农历生日与纪念日、时辰提示音（默认关闭）。\n\nV1.3：法定节假日自动更新（启动时与后台自动检查，新一年安排发布后自动生效，无需手动导入）。\n\nV1.3.1：桌面小组件新增预览图，并在「我的 → 桌面小组件」提供一键添加到桌面与 HyperOS / MIUI 入口指引。\n\nV1.4：版本更新检测（启动时静默检查 GitHub Release 并弹窗提示），「我的 → 检查更新」可查看新版本特性、下载并安装新版本 APK（非静默热更新）。\n\nV1.5：2×2 时辰小组件精简为实时大字时间、当前时辰与当令经络、当令养生宜忌；移除无法独立闭环的日程入口，日期详情底部仅保留日签分享；万年历黄历新增吉神宜趋、凶煞宜忌、诸神方位、日九星、日禄、旬空、月相与物候。\n\nV1.5.1：桌面小组件宜忌改为当前时辰当令经络的养生建议（如午时心经当令「宜小憩养心、忌剧烈运动」）；修复 APK 文件头校验错误导致下载完成后误报失败、无法调起系统安装器的问题，完善下载失败原因提示与安装 URI 授权传递。\n\nV1.6：宜忌词条白话释义与十二时辰吉凶；新增择吉日、日期工具（公农历互转 / 日期间隔 / 日期推算 / 节气倒数）；24 节气与 11 个传统节日内容扩展、十二时辰养生知识库、每日宜忌早报（默认关闭）；长辈模式升级标准 / 大字 / 特大三档；新增纪念日 2×2、周历 4×2、节气 4×2 三款桌面组件。\n\nV1.6.1：宜忌释义改为通栏整卡宽展开，修复长释义被裁切遮挡；十二时辰吉凶格仅显示时辰与吉凶，详解保留时间段；择吉日列表卡不再展示宜忌、修复遮挡；全应用卡片与胶囊组防遮挡排查，分段控件区分紧凑与通栏等宽。\n\nV1.6.2：日历页移除实时时间卡片，精简首屏高度适配小屏；农历生日与纪念日页面及编辑弹窗删除解释性小字，仅保留预览、列表与操作按钮；修复长辈模式与日期工具分段选项文字居中；统一「我的」页入口卡片文字缩进。"
         )
         InfoBlock(
             "数据来源",
