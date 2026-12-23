@@ -228,11 +228,12 @@ class AndroidLayerTest {
     }
 
     @Test
-    fun posterRenderer_outputs1080x1920Png() {
-        val info = LunarEngine.day(2026, 12, 16)
+    fun posterRenderer_outputs1080DynamicPng() {
         val now = LocalDateTime.of(2026, 12, 16, 11, 33, 0)
+        // 12/16 × ink / paper / jade 三套主题
         for (theme in listOf("ink", "paper", "jade")) {
             prefs.theme = theme
+            val info = LunarEngine.day(2026, 12, 16)
             val f = PosterRenderer.buildPoster(ctx, prefs, info, LocalDate.of(2026, 12, 16), now)
             assertTrue("海报文件不存在", f.exists())
             assertTrue("海报太小：${f.length()}", f.length() > 15_000)
@@ -240,17 +241,43 @@ class AndroidLayerTest {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(f.absolutePath, opts)
             assertEquals(1080, opts.outWidth)
-            assertEquals(1920, opts.outHeight)
+            assertTrue("高度应 ≥ 1920，实际 ${opts.outHeight}", opts.outHeight >= 1920)
             assertEquals("image/png", opts.outMimeType)
             val full = BitmapFactory.decodeFile(f.absolutePath)
             assertNotNull(full)
-            // 背景渐变不透明
-            assertEquals(255, Color.alpha(full.getPixel(1080 / 2, 1920 / 2)))
+            // 背景渐变不透明（采样顶部 / 中部 / 底部多点）
+            listOf(
+                full.width / 2 to 20,
+                full.width / 2 to full.height / 2,
+                full.width / 2 to full.height - 20
+            ).forEach { (px, py) ->
+                assertEquals(255, Color.alpha(full.getPixel(px, py)))
+            }
+            // 非纯色：顶部与底部像素颜色不同（渐变与内容存在）
+            assertFalse(
+                "顶部与底部不应为纯色",
+                full.getPixel(full.width / 2, 20) == full.getPixel(full.width / 2, full.height - 20)
+            )
             full.recycle()
         }
-        // 节气日与节日也能正常渲染
-        val dz = PosterRenderer.buildPoster(ctx, prefs, LunarEngine.day(2026, 12, 22), LocalDate.of(2026, 12, 22), now)
+        // 节气日 12/22（paper）与富内容日 12/29（ink）正常渲染
+        val dzInfo = LunarEngine.day(2026, 12, 22)
+        prefs.theme = "paper"
+        val dz = PosterRenderer.buildPoster(ctx, prefs, dzInfo, LocalDate.of(2026, 12, 22), now)
         assertTrue(dz.length() > 15_000)
+        val dzOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(dz.absolutePath, dzOpts)
+        assertEquals(1080, dzOpts.outWidth)
+        assertTrue("12/22 高度应 ≥ 1920，实际 ${dzOpts.outHeight}", dzOpts.outHeight >= 1920)
+
+        val richInfo = LunarEngine.day(2026, 12, 29)
+        prefs.theme = "ink"
+        val rich = PosterRenderer.buildPoster(ctx, prefs, richInfo, LocalDate.of(2026, 12, 29), now)
+        assertTrue(rich.length() > 15_000)
+        val richOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(rich.absolutePath, richOpts)
+        assertEquals(1080, richOpts.outWidth)
+        assertTrue("12/29 高度应 ≥ 1920，实际 ${richOpts.outHeight}", richOpts.outHeight >= 1920)
     }
 
     @Test
