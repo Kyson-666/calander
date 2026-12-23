@@ -219,22 +219,22 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
             // 黄历信息
             ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
                 val items = listOf(
-                    "值神" to "${info.tianShen} · ${info.tianShenType} · ${info.tianShenLuck}",
-                    "十二建星" to "${info.zhiXing}日",
-                    "冲煞" to "${info.chong} · 煞${info.sha}",
-                    "星宿" to "${info.xiu} · ${info.xiuLuck}",
-                    "胎神占方" to info.tai,
-                    "纳音" to info.naYin,
-                    "日禄" to info.dayLu,
-                    "旬空" to info.xunKong
+                    Triple("值神", "${info.tianShen} · ${info.tianShenType} · ${info.tianShenLuck}", if (info.tianShenLuck == "吉") c.good else c.bad),
+                    Triple("十二建星", "${info.zhiXing}日", c.text),
+                    Triple("冲煞", "${info.chong} · 煞${info.sha}", c.text),
+                    Triple("星宿", "${info.xiu} · ${info.xiuLuck}", if (info.xiuLuck == "吉") c.good else c.bad),
+                    Triple("胎神占方", info.tai, c.text),
+                    Triple("纳音", info.naYin, c.text),
+                    Triple("日禄", info.dayLu, c.text),
+                    Triple("旬空", info.xunKong, c.text)
                 )
                 items.chunked(2).forEachIndexed { idx, pair ->
                     if (idx > 0) Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth()) {
-                        pair.forEach { (k, v) ->
+                        pair.forEach { (k, v, vc) ->
                             Column(Modifier.weight(1f)) {
                                 Text(k, fontSize = 10.5.sp, color = c.muted)
-                                Text(v, fontSize = 13.5.sp, color = c.text, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 2.dp), lineHeight = 19.sp)
+                                Text(v, fontSize = 13.5.sp, color = vc, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 2.dp), lineHeight = 19.sp)
                             }
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -257,7 +257,8 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("十二时辰吉凶", fontSize = 13.sp, color = c.text, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text("吉时 $goodCount 个 · 点时辰看详解", fontSize = 10.5.sp, color = c.muted)
+                    Text("吉时 $goodCount 个", fontSize = 10.5.sp, color = c.good, fontWeight = FontWeight.SemiBold)
+                    Text(" · 点时辰看详解", fontSize = 10.5.sp, color = c.muted)
                 }
                 Spacer(Modifier.height(10.dp))
                 times.chunked(6).forEach { row ->
@@ -267,12 +268,12 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
                     ) {
                         row.forEach { t ->
                             val on = expandedTime == t.branchIndex
-                            val luckColor = if (t.isGood) c.accent else c.holiday
+                            val luckColor = if (t.isGood) c.good else c.bad
                             Box(
                                 Modifier.weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (on) c.accentSoft else Color.Transparent)
-                                    .border(1.dp, if (on) c.accentLine else c.hairline, RoundedCornerShape(12.dp))
+                                    .background(if (on) luckColor.copy(alpha = 0.20f) else luckColor.copy(alpha = 0.10f))
+                                    .border(if (on) 1.5.dp else 1.dp, if (on) luckColor else luckColor.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
                                     .clickable { expandedTime = if (on) null else t.branchIndex }
                                     .padding(vertical = 6.dp),
                                 contentAlignment = Alignment.Center
@@ -298,7 +299,7 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${t.zhi}时 · ${t.range}", fontFamily = Serif, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                                 Spacer(Modifier.weight(1f))
-                                Pill(t.luckLabel, if (t.isGood) c.accent else c.holiday)
+                                Pill(t.luckLabel, if (t.isGood) c.good else c.bad)
                             }
                             Spacer(Modifier.height(4.dp))
                             Text("值神 ${t.god}（${t.godType}） · 冲${t.chong} 煞${t.sha}", fontSize = 11.sp, color = c.text2)
@@ -324,11 +325,11 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
             Spacer(Modifier.height(10.dp))
             // 吉神 / 凶煞
             ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-                AlmanacListBlock("吉神宜趋", info.jiShen, c.accent)
+                AlmanacListBlock("吉神宜趋", info.jiShen, c.good)
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
                 Spacer(Modifier.height(10.dp))
-                AlmanacListBlock("凶煞宜忌", info.xiongSha, c.holiday)
+                AlmanacListBlock("凶煞宜忌", info.xiongSha, c.bad)
             }
 
             Spacer(Modifier.height(10.dp))
@@ -356,19 +357,20 @@ fun DayDetailSheet(state: AppState, now: LocalDateTime) {
             Spacer(Modifier.height(10.dp))
             // 日九星
             ZhCard(Modifier.fillMaxWidth(), padding = 14.dp) {
+                val good = info.nineStarLuck == "吉"
+                val luckColor = if (good) c.good else c.bad
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("日九星", fontSize = 10.5.sp, color = c.muted)
                         Spacer(Modifier.height(3.dp))
                         Text(info.nineStar, fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                         Spacer(Modifier.height(3.dp))
-                        Text("九星方位 ${info.nineStarDir} · 九星${info.nineStarLuck}", fontSize = 11.sp, color = if (info.nineStarLuck == "吉") c.accentB else c.holiday)
+                        Text("九星方位 ${info.nineStarDir} · 九星${info.nineStarLuck}", fontSize = 11.sp, color = luckColor)
                     }
                     Spacer(Modifier.width(10.dp))
-                    val good = info.nineStarLuck == "吉"
-                    val badgeBg = if (good) c.accentSoft else c.holiday.copy(alpha = 0.12f)
-                    val badgeLine = if (good) c.accentLine else c.holiday.copy(alpha = 0.45f)
-                    val badgeFg = if (good) c.accentB else c.holiday
+                    val badgeBg = luckColor.copy(alpha = 0.12f)
+                    val badgeLine = luckColor.copy(alpha = 0.45f)
+                    val badgeFg = luckColor
                     Box(Modifier.width(52.dp).height(52.dp).clip(CircleShape).background(badgeBg).border(1.dp, badgeLine, CircleShape), contentAlignment = Alignment.Center) {
                         Text(info.nineStarLuck, fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = badgeFg)
                     }

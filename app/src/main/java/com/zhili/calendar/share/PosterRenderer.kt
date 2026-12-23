@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.core.content.FileProvider
 import com.zhili.calendar.core.Dates
 import com.zhili.calendar.core.DayInfo
+import com.zhili.calendar.core.LuckColors
 import com.zhili.calendar.core.Palette
 import com.zhili.calendar.core.Palettes
 import com.zhili.calendar.core.TimeLuck
@@ -71,6 +72,7 @@ object PosterRenderer {
         val yiRows: List<ChipRow>,
         val jiRows: List<ChipRow>,
         val huangli: List<Pair<String, String>>,
+        val huangliLuck: List<Boolean?>,
         val huangliValueSize: List<Float>,
         val pzLines: List<String>,
         val times: List<com.zhili.calendar.core.TimeLuckItem>,
@@ -160,6 +162,13 @@ object PosterRenderer {
         val valuePaint = Gfx.textPaint(Gfx.color(p.text), 38f, Gfx.sans(true))
         val kv = huangliItems(info)
         val valueSizes = kv.map { (_, v) -> fitValue(valuePaint, v, 412f) }
+        val huangliLuck = kv.mapIndexed { i, _ ->
+            when (i) {
+                0 -> info.tianShenLuck == "吉"
+                3 -> info.xiuLuck == "吉"
+                else -> null
+            }
+        }
         val rowH = 34f + 6f + 48f
         val rowGap = 24f
         val kvRows = (kv.size + 1) / 2
@@ -193,6 +202,7 @@ object PosterRenderer {
             yiRows = yiRows,
             jiRows = jiRows,
             huangli = kv,
+            huangliLuck = huangliLuck,
             huangliValueSize = valueSizes,
             pzLines = pzLines,
             times = times,
@@ -273,7 +283,7 @@ object PosterRenderer {
         drawGodsCard(canvas, l, p, info, accentB, muted)
 
         // ---- 卡片四：十二时辰吉凶 ----
-        drawShichenCard(canvas, l, p, accent, jiColor, accentLine, jiLine, accentSoft, jiSoft, text, muted)
+        drawShichenCard(canvas, l, p, text)
 
         // ---- 页脚：知历印章 + 两侧短线 ----
         val sealPaint = Gfx.textPaint(accentB, 34f, Gfx.serif(true), Paint.Align.CENTER)
@@ -388,7 +398,13 @@ object PosterRenderer {
             val x = innerX + col * (colW + colGap)
             val rowTop = box.top + CARD_PAD_Y + row * (rowH + rowGap)
             canvas.drawText(k, x, rowTop + 34f, labelPaint)
-            val valuePaint = Gfx.textPaint(text, l.huangliValueSize[i], Gfx.sans(true))
+            val luckFlag = l.huangliLuck[i]
+            val valueColor = when (luckFlag) {
+                true -> Gfx.color(LuckColors.goodHex(p.light))
+                false -> Gfx.color(LuckColors.badHex(p.light))
+                null -> text
+            }
+            val valuePaint = Gfx.textPaint(valueColor, l.huangliValueSize[i], Gfx.sans(true))
             canvas.drawText(v, x, rowTop + 34f + 6f + 48f, valuePaint)
         }
 
@@ -418,8 +434,8 @@ object PosterRenderer {
             "阳贵" to info.yangGui, "阴贵" to info.yinGui
         )
         val colW = CONTENT_W / 5
-        val valuePaint = Gfx.textPaint(accentB, 40f, Gfx.serif(true))
-        val godLabelPaint = Gfx.textPaint(muted, 26f, Gfx.sans(false))
+        val valuePaint = Gfx.textPaint(accentB, 40f, Gfx.serif(true), Paint.Align.CENTER)
+        val godLabelPaint = Gfx.textPaint(muted, 26f, Gfx.sans(false), Paint.Align.CENTER)
         val rowTop = box.top + CARD_PAD_Y + 34f + 16f
         gods.forEachIndexed { i, (k, v) ->
             val gx = innerX + colW * (i + 0.5f)
@@ -429,18 +445,19 @@ object PosterRenderer {
     }
 
     private fun drawShichenCard(
-        canvas: Canvas, l: Layout, p: Palette, accent: Int, jiColor: Int,
-        accentLine: Int, jiLine: Int, accentSoft: Int, jiSoft: Int, text: Int, muted: Int
+        canvas: Canvas, l: Layout, p: Palette, text: Int
     ) {
         val box = l.card4
         Gfx.roundRect(canvas, CARD_X, box.top, CARD_X + CARD_W, box.top + box.height, 34f,
             Gfx.color(p.panel, 190), Gfx.color(p.text, 28), 2.5f)
         val innerX = CARD_X + CARD_PAD_X
 
+        val goodHex = LuckColors.goodHex(p.light)
+        val badHex = LuckColors.badHex(p.light)
         val titlePaint = Gfx.textPaint(text, 36f, Gfx.sans(true))
         canvas.drawText("十二时辰吉凶", innerX, box.top + CARD_PAD_Y + 30f, titlePaint)
         val goodCount = TimeLuck.goodCount(l.times)
-        val countPaint = Gfx.textPaint(muted, 28f, Gfx.sans(false), Paint.Align.RIGHT)
+        val countPaint = Gfx.textPaint(Gfx.color(goodHex), 28f, Gfx.sans(false), Paint.Align.RIGHT)
         canvas.drawText("吉时 $goodCount 个", innerX + CONTENT_W, box.top + CARD_PAD_Y + 30f, countPaint)
 
         val gridTop = box.top + CARD_PAD_Y + 44f + 20f
@@ -451,16 +468,16 @@ object PosterRenderer {
             val row = i / 6
             val x = innerX + col * (cellW + 12f)
             val y = gridTop + row * (cellH + 12f)
-            val good = t.isGood
-            val cellColor = if (good) accent else jiColor
-            val cellLine = if (good) accentLine else jiLine
-            val cellSoft = if (good) accentSoft else jiSoft
+            val luckHex = if (t.isGood) goodHex else badHex
+            val cellColor = Gfx.color(luckHex)
+            val cellSoft = Gfx.color(luckHex, if (t.isGood) 30 else 28)
+            val cellLine = Gfx.color(luckHex, 122)
             val rect = RectF(x, y, x + cellW, y + cellH)
             canvas.drawRoundRect(rect, 16f, 16f, Gfx.fill(cellSoft))
             canvas.drawRoundRect(rect, 16f, 16f, Gfx.stroke(cellLine, 2f))
             val zhiPaint = Gfx.textPaint(cellColor, 34f, Gfx.serif(true), Paint.Align.CENTER)
             canvas.drawText("${t.zhi}时", x + cellW / 2f, y + cellH / 2f - 2f, zhiPaint)
-            val luckPaint = Gfx.textPaint(cellColor, 24f, Gfx.sans(false), Paint.Align.CENTER)
+            val luckPaint = Gfx.textPaint(cellColor, 24f, Gfx.sans(true), Paint.Align.CENTER)
             canvas.drawText(t.luckLabel, x + cellW / 2f, y + cellH / 2f + 22f, luckPaint)
         }
     }

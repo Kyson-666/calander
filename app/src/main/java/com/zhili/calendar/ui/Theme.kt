@@ -3,6 +3,7 @@ package com.zhili.calendar.ui
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import com.zhili.calendar.core.LuckColors
 import com.zhili.calendar.core.Palette
 
 /** 由 Palette（hex 字符串）派生出的 Compose 颜色集合 */
@@ -20,6 +21,8 @@ data class ZhColors(
     val accent2: Color,
     val panel: Color,
     val holiday: Color,
+    val good: Color,
+    val bad: Color,
     val workday: Color,
     val onAccent: Color,
     val hairline: Color,
@@ -46,6 +49,8 @@ fun paletteToColors(p: Palette): ZhColors {
         accent = accent, accentB = hexColor(p.accentB), accent2 = hexColor(p.accent2),
         panel = hexColor(p.panel),
         holiday = if (light) hexColor("C0392B") else hexColor("E2604A"),
+        good = hexColor(LuckColors.goodHex(light)),
+        bad = hexColor(LuckColors.badHex(light)),
         workday = if (light) hexColor("6B7280") else hexColor("8C93A3"),
         onAccent = if (light) hexColor("FFF8EE") else hexColor("0A0D12"),
         hairline = text.copy(alpha = if (light) 0.13f else 0.10f),

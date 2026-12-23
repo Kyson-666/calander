@@ -181,7 +181,7 @@ private fun AuspiciousHitCard(hit: Hit, onClick: () -> Unit) {
                 ) {
                     Text("${d.lunarMonthCn}${d.lunarDayCn}", fontFamily = Serif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                     if (d.jieQi.isNotEmpty()) Pill(d.jieQi, c.accent)
-                    if (d.tianShenLuck == "吉") Pill("黄道", c.accent)
+                    if (d.tianShenLuck == "吉") Pill("黄道", c.good)
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
